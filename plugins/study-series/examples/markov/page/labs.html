@@ -1,0 +1,81 @@
+<style>
+.labs{max-width:760px;margin:0 auto;padding:0 max(3vw,10px)}
+.lab{background:var(--panel);border-radius:14px;padding:18px max(3.5vw,14px) 20px;margin:0 0 22px}
+.lab h3{margin:0 0 4px}.lab .sub{font-size:14.5px;color:var(--mute);margin:0 0 14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btn{font:600 15px/1 Literata,Georgia,serif;min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sd{color:var(--d)}.btn.se{color:var(--e)}.btn.sm{color:var(--m)}
+.btn.sd.on{background:var(--d);border-color:var(--d);color:#fff}.btn.se.on{background:var(--e);border-color:var(--e);color:#fff}.btn.sm.on{background:var(--m);border-color:var(--m);color:#fff}
+.hbar{display:flex;height:30px;border-radius:6px;overflow:hidden;background:var(--rule)}
+.hbar span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:600;transition:width .35s;white-space:nowrap;overflow:hidden}
+.bd{background:var(--d)}.be{background:var(--e)}.bm{background:var(--m)}
+.read{font-size:15px;margin:8px 0}.read b{font-weight:600}
+.slab{display:block;font-size:15px;margin:16px 0 4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--p);margin:0}
+.strip{display:grid;grid-template-columns:repeat(26,1fr);gap:2px;margin:6px 0}
+.strip i{display:block;height:16px;border-radius:2px}
+.cap{font-size:13.5px;color:var(--mute);margin:4px 0}
+.tl{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;align-items:end;margin:12px 0 4px}
+.tl .col{display:flex;flex-direction:column;align-items:stretch;gap:3px;font-size:11px;text-align:center}
+.tl .stack{height:110px;display:flex;flex-direction:column-reverse;border-radius:3px;overflow:hidden;background:var(--rule)}
+.tl .stack span{transition:height .3s}
+.tl .vit{height:20px;border-radius:3px;color:#fff;font-weight:700;font-size:11px;line-height:20px}
+.tl .rt{color:var(--mute);white-space:nowrap;overflow:hidden}
+.tl .empty .stack{opacity:.35}
+.rowl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute)}
+.pol{display:grid;grid-template-columns:auto auto 1fr;gap:6px 10px;align-items:center;font-size:15px;margin:10px 0}
+.dot{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.badge{font-weight:600;padding:0 12px;border-radius:999px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;min-height:28px;justify-self:start}
+.badge.act{background:var(--ink);color:var(--bg)}.badge.rst{background:var(--rule);color:var(--ink)}
+.qv{color:var(--mute);font-size:13.5px}
+</style>
+<div class="labs">
+
+<section class="lab" id="lab-chain">
+<h3>4.1 · Markov chain</h3>
+<p class="sub">Pick a start, move week by week, and change how sticky depression is.</p>
+<div class="btns" role="group" aria-label="Start state">
+<button class="btn sd" data-start="0">Start D</button><button class="btn se on" data-start="1">Start E</button><button class="btn sm" data-start="2">Start M</button>
+</div>
+<p class="read">Week <b id="c-wk">0</b>: probability of each state</p>
+<div class="hbar" id="c-bar"></div>
+<div class="btns"><button class="btn" id="c-next">Next week</button><button class="btn" id="c-ten">+10 weeks</button><button class="btn" id="c-reset">Back to week 0</button></div>
+<label class="slab" for="c-sl">Chance a depressed week stays depressed, \(P_{DD}\) = <b id="c-pdd">0.80</b></label>
+<input type="range" id="c-sl" min="0.5" max="0.95" step="0.01" value="0.80">
+<p class="cap">The rest of row \(\cD{D}\) is rescaled so it still sums to 1.</p>
+<p class="read">Long run, \(\cP{p^{*}}\):</p>
+<div class="hbar" id="c-st"></div>
+<p class="read" id="c-txt"></p>
+<p class="read">One simulated year, 52 weeks from E (same random numbers each time):</p>
+<div class="strip" id="c-strip"></div>
+</section>
+
+<section class="lab" id="lab-hmm">
+<h3>4.2 · Hidden Markov model</h3>
+<p class="sub">Add one weekly rating at a time. The bars are the filtered belief; the bottom row is the Viterbi path for all weeks so far.</p>
+<div class="btns" role="group" aria-label="Add a rating">
+<button class="btn" data-r="0">+ low</button><button class="btn" data-r="1">+ ok</button><button class="btn" data-r="2">+ high</button>
+</div>
+<div class="tl" id="h-tl"></div>
+<div class="rowl"><span>week 1</span><span>week 16</span></div>
+<p class="read" id="h-txt"></p>
+<div class="btns"><button class="btn" id="h-undo">Undo</button><button class="btn" id="h-clear">Clear</button><button class="btn" id="h-ex">Load Figure 5</button></div>
+<p class="cap">Earlier filter bars never change when a week is added. Earlier Viterbi labels can, because the path is chosen again from all the weeks.</p>
+</section>
+
+<section class="lab" id="lab-mdp">
+<h3>4.3 · Markov decision process</h3>
+<p class="sub">Change how much later weeks count, and how costly it is to activate when depressed.</p>
+<label class="slab" for="m-g">Discount factor \(\gamma\) = <b id="m-gv">0.50</b></label>
+<input type="range" id="m-g" min="0.05" max="0.98" step="0.01" value="0.50">
+<label class="slab" for="m-c">Reward for activating in D, \(\cB{R(D,\text{activate})}\) = <b id="m-cv">−1.5</b></label>
+<input type="range" id="m-c" min="-3" max="-1" step="0.1" value="-1.5">
+<p class="read">Best action in each state (value iteration):</p>
+<div class="pol" id="m-pol"></div>
+<p class="read">Long run under this policy, \(\cP{p^{*}}\) of \(P^{\pi}\):</p>
+<div class="hbar" id="m-st"></div>
+<p class="read" id="m-txt"></p>
+</section>
+</div>

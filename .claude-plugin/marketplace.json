@@ -317,6 +317,20 @@
         "work-log",
         "html-report"
       ]
+    },
+    {
+      "name": "study-series",
+      "source": "./plugins/study-series",
+      "description": "Builds self-learning material for one topic in two linked forms: one long study page (intuition, rendered maths, code that really ran, interactive models at the end) and a series of step-by-step lab pages, one per part, each its own artifact and linked in order. Words and a picture first, every formula symbol tappable, one toy model with computed numbers throughout.",
+      "category": "education",
+      "keywords": [
+        "self-learning",
+        "study-page",
+        "step-by-step-labs",
+        "lab-series",
+        "computational-psychiatry",
+        "interactive-lessons"
+      ]
     }
   ]
 }

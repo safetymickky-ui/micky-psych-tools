@@ -1,0 +1,10 @@
+{
+  "name": "study-series",
+  "version": "0.1.0",
+  "description": "Builds self-learning material for one topic in two linked forms: one long study page (intuition, rendered maths, code that really ran, interactive models at the end) and a series of step-by-step lab pages, one per part, each its own artifact and linked in order. Words and a picture first, every formula symbol tappable, one toy model with computed numbers throughout. Ships a shared lab engine, build and check scripts, and the Markov chain series as a worked example.",
+  "author": {
+    "name": "Thanawat Suharit (Micky)"
+  },
+  "license": "MIT",
+  "keywords": ["self-learning", "study-page", "step-by-step-labs", "lab-series", "computational-psychiatry", "interactive-lessons"]
+}

@@ -1,0 +1,55 @@
+{
+ "p01": {
+  "title": "2 · Forecasting mood weeks ahead",
+  "url": "https://claude.ai/artifact/6txvyKVeZoZMd52AVmQm4V"
+ },
+ "p02": {
+  "title": "3 · The long run",
+  "url": "https://claude.ai/artifact/9iPJD1UsZJCmDct25QNhSg"
+ },
+ "p03": {
+  "title": "4 · How long an episode lasts",
+  "url": "https://claude.ai/artifact/HX8uaAuGVXkcBEwD9fWkhB"
+ },
+ "p04": {
+  "title": "5 · Estimating the matrix from data",
+  "url": "https://claude.ai/artifact/CwpRUvbTuMUFydbZXDcqvk"
+ },
+ "p05": {
+  "title": "6 · Hidden states and ratings",
+  "url": "https://claude.ai/artifact/V1MHxAKqcvzmmviWohQweE"
+ },
+ "p06": {
+  "title": "7 · Filtering: the forward algorithm",
+  "url": "https://claude.ai/artifact/Gwap7GgCiScAn34cbon2Ld"
+ },
+ "p07": {
+  "title": "8 · Decoding: the Viterbi path",
+  "url": "https://claude.ai/artifact/9FSWF8zQ6y6MZBuTX15t21"
+ },
+ "p08": {
+  "title": "9 · Learning the model from ratings",
+  "url": "https://claude.ai/artifact/TUYnTzA6Zc3itVj91RNThJ"
+ },
+ "p09": {
+  "title": "10 · Choices and rewards",
+  "url": "https://claude.ai/artifact/NMkqSA4DNwpppWqGqnCwpD"
+ },
+ "p10": {
+  "title": "11 · The Bellman equation",
+  "url": "https://claude.ai/artifact/Gs1EDKLdaLFc9H4DuxSDoo"
+ },
+ "p11": {
+  "title": "12 · How γ flips the policy",
+  "url": "https://claude.ai/artifact/Ti1bN7XpLcstAnniMidb37"
+ },
+ "p12": {
+  "title": "13 · Q-learning and prediction error",
+  "url": "https://claude.ai/artifact/AL1HqFfm7husqVvC2ii4yW"
+ },
+ "p13": {
+  "title": "Full study page",
+  "label": "Back to the full study page →",
+  "url": "https://claude.ai/artifact/Wvf2GFbkgjD2AYknk9h4wj"
+ }
+}

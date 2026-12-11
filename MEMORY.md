@@ -39,6 +39,7 @@ a milestone.
 | egm-conductor         | 0.1.0   |
 | visual-lock           | 0.1.0   |
 | session-recap         | 0.1.0   |
+| study-series          | 0.1.0   |
 
 The version lives in `plugins/<name>/.claude-plugin/plugin.json` only; the
 `.claude-plugin/marketplace.json` entry carries none. Never hand-edit versions; bump with
@@ -212,6 +213,8 @@ The version lives in `plugins/<name>/.claude-plugin/plugin.json` only; the
   `/learning-map`.
 
 ## Recent milestones
+
+- **2026-12-12** — **study-series 0.1.0** (new plugin): wrapped from the Markov chain build of 2026-12-11. The owner first picked one long study page (intuition → maths → code → play), then asked to "divide into many part, explain each part with step by step for beginner psychiatrist" and picked: one artifact per part, words first then formula with every symbol tappable, no code in the labs. 13 parts were built and published that night (chain, HMM, MDP, Q-learning). He then asked to "wrap this as in skill" and chose a new plugin in this repo covering both forms, trigger "lab split". The lab engine is shared under `assets/labs/`; concept-lab stays the walkthrough contract and its `verify.mjs` the gate.
 
 - **2026-11-11** — **intent-lock 1.1.0**: the Misread Ledger page was rebuilt (three views: Overview timeline, Checks by health, Log; merge and undo for duplicate checks). The skills now write a mismatch `type` (`shape`, `frame`, `depth`, `structure`, `other`) on entries and checks and append each fire date to `fire_dates`. The page owns `merged_into`, `merged_from`, `merge_prev_text` and `merge_prev_last_fired`; the skills never write them. Page source and tests were built in a scratch session folder, not in this repo.
 

@@ -62,6 +62,7 @@ Match the request to the row whose **Use when** fits, then take its **Route**. S
 | Interview me on how a visual build should look before it is built, or show and manage my saved look guidance | visual-lock | `/visual-lock` |
 | when the user says "summarize this session", "session summary", "recap this session", "what did we do in this session", "summary of what was done", "wrap up this session", "handoff summary", "สรุป… | session-recap | skill `session-recap` |
 | Summarize what was done in this session as one page (a private artifact, or an HTML file) | session-recap | `/recap` |
+| when the user says "lab split", "create a self learning material for <topic>", "divide into many parts, explain each part step by step", "split this study page into step-by-step parts", or wants a… | study-series | skill `study-series` |
 
 ## Plugins
 
@@ -279,3 +280,11 @@ Keywords: session-summary, recap, handoff, work-log, html-report
 
 - **skill `session-recap`** (skill) — Writes a summary of what was done in this session as one page: what is still open, what was done with its evidence (files, commits, pull requests, artifacts), what was decided and by whom, what was checked, and what was…
 - **`/recap`** (command) — Summarize what was done in this session as one page (a private artifact, or an HTML file)
+
+### study-series — education
+
+Builds self-learning material for one topic in two linked forms: one long study page (intuition, rendered maths, code that really ran, interactive models at the end) and a series of step-by-step lab pages, one per part, each its own artifact and linked in order. Words and a picture first, every formula symbol tappable, one toy model with computed numbers throughout.
+
+Keywords: self-learning, study-page, step-by-step-labs, lab-series, computational-psychiatry, interactive-lessons
+
+- **skill `study-series`** (skill) — Builds self-learning material for one topic in two linked forms - one long study page (intuition, rendered maths, code that really ran, interactive models at the end) and a series of 10-14 step-by-step lab pages, one pe…

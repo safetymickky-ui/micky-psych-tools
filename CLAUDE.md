@@ -305,6 +305,19 @@ description changes (`/new-plugin` and `/refine-plugin` do this automatically).
   rule is broken (exit 0 required before delivery); English and Thai headings; no tables. No
   intent-lock gate and no vault filing. One skill + `/recap [focus | file]`; contract under
   `skills/session-recap/references/`, script tests under the plugin's `tests/`.
+- **study-series** — self-learning material for one topic in two linked forms that share one
+  toy model and computed numbers: Part A, one long study page (each part intuition → maths →
+  code that really ran, interactive models together at the end, KaTeX rendered at build time
+  by `assets/page/render_math.js`); Part B, a series of 10–14 concept-lab walkthroughs, one
+  artifact per part, published in reverse order so each last step links to the next ("lab
+  split" = Part B from an existing page). Shape from the Markov chain build of 2026-12-11:
+  words and a picture first, then the formula with every symbol tappable, no code in the labs.
+  Intent-lock is the mandatory Step 0 gate. A shared lab engine (`assets/labs/`: engine.css,
+  engine.js, helpers.js; a part is a small `LAB` object, series names and views in `kit.js`)
+  and scripts (`build_labs.py`, `check_cards.py`, `sym_audit.py`, `contact_sheet.py`,
+  `set_link.py`, `page_check.py`, `page_shots.py`); concept-lab's `verify.mjs` stays the gate
+  for every part. Worked example: `examples/markov/` (study page + 13 parts). No vault
+  filing. One skill, no commands.
 
 ## Style
 

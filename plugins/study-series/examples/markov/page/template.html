@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markov chains in computational psychiatry</title>
+<meta name="claude:search" content="A self-study page that teaches Markov chains, hidden Markov models and Markov decision processes with one invented model of weekly mood states. Each part moves from intuition to rendered equations to runnable Python code, with numbered figures in a textbook plate style. Three interactive models at the end let the reader step a chain, filter ratings and change a discount factor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>
+/* VOICE: a calm textbook chapter for one reader studying alone; plain, exact, unhurried.
+   IDEA: a scientific plate — numbered figures with captions, the maths set like a printed book.
+   PICTURE: one invented three-state mood model drawn again at each step (chain, hidden layer, choices).
+   COLOUR and TYPE: white / night ground; states always blue D, teal E, red M; ochre = distribution, violet = what a state gives out; Literata throughout.
+   LAYOUT: one reading column under 70 characters; figures centred at phone scale; code full column; play panels last. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e4e6eb);--mute:light-dark(#5b616d,#9ba2ae);
+--rule:light-dark(#e2e4e9,#272c36);--panel:light-dark(#f5f6f8,#161a21);--code:light-dark(#f3f4f6,#141820);
+--d:light-dark(#0b4f8a,#6faee8);--e:light-dark(#20796a,#62c3ae);--m:light-dark(#c1121f,#f07479);
+--p:light-dark(#986000,#e4b04a);--b:light-dark(#6a3fb0,#b59bf0);--hl:light-dark(#fff4d6,#2a2414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,5vw,34px);margin:56px 0 8px}h3{font-size:21px;margin:36px 0 6px}
+p{margin:10px 0}ul,ol{padding-left:1.2em;margin:10px 0}li{margin:6px 0}
+html{scroll-padding-top:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:720px;margin:0 auto;padding:28px max(4.5vw,16px) 64px}
+h1{font-size:clamp(32px,7vw,48px);margin:8px 0 14px}
+.lede{font-size:18px}.note{font-size:14px;color:var(--mute);border-left:3px solid var(--rule);padding-left:10px}
+.nav{display:flex;gap:6px;overflow-x:auto;margin:18px 0 0;padding-bottom:4px}
+.nav a{flex:none;padding:8px 13px;border:1px solid var(--rule);border-radius:999px;color:var(--ink);text-decoration:none;font-size:14px;min-height:40px;display:flex;align-items:center}
+.cd,.c-d{color:var(--d)}.ce,.c-e{color:var(--e)}.cm,.c-m{color:var(--m)}.cp{color:var(--p)}.cb{color:var(--b)}
+.key{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;margin:12px 0}
+.key span{display:inline-flex;align-items:center;gap:6px}.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
+figure{margin:22px 0}figure svg{display:block;width:100%;max-width:470px;height:auto;margin:0 auto}
+figcaption{font-size:14.5px;color:var(--mute);margin-top:8px;line-height:1.5}figcaption b{color:var(--ink)}
+.katex{font-size:1.08em}.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0;margin:14px 0}
+.work{background:var(--panel);border-radius:10px;padding:6px 16px;margin:14px 0}
+@media(max-width:420px){.katex-display>.katex{font-size:1em}.work{padding:6px 12px}}
+.part{font-size:14px;color:var(--mute);margin:64px 0 0;letter-spacing:.02em}
+.part+h2{margin-top:4px}
+svg text{font-family:Literata,Georgia,serif}
+.f-d{fill:var(--d)}.f-e{fill:var(--e)}.f-m{fill:var(--m)}.f-b{fill:var(--b)}.f-ink{fill:var(--ink)}
+.s-d{stroke:var(--d)}.s-e{stroke:var(--e)}.s-m{stroke:var(--m)}.s-p{stroke:var(--p)}.s-b{stroke:var(--b)}.s-ink{stroke:var(--ink)}
+.o{fill-opacity:.16}.nd{stroke:var(--bg);stroke-width:2}
+.nl{fill:#fff;font-size:17px;font-weight:700}.nl.s{font-size:12px}
+.lbl{fill:var(--ink);font-size:12.5px}.lbl.b{font-weight:600}.lbl.m{fill:var(--mute)}.lbl.s{font-size:11px}.lbl.p{fill:var(--p)}.lbl.v{fill:var(--b)}
+.lbl.c-d{fill:var(--d)}.lbl.c-e{fill:var(--e)}.lbl.c-m{fill:var(--m)}
+.num{fill:var(--ink);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.in{fill:#fff;font-size:11.5px;font-weight:600}
+.axis{stroke:var(--mute)}.grid{stroke:var(--rule)}.hl{fill:var(--hl)}
+.act{fill:var(--ink)}.act-t{fill:var(--bg)}.rst{fill:var(--rule)}.rst-t{fill:var(--ink)}
+</style>
+<div class="wrap">
+<h1>Markov chains in computational psychiatry</h1>
+<p class="lede">One toy model of weekly mood, built up in three steps: a Markov chain, then a hidden Markov model, then a Markov decision process. Each part goes from the idea to the maths to Python code. Interactive versions of all three models are at the end.</p>
+<p class="note">Every number on this page comes from an invented toy model. The numbers teach the methods and describe no real patient group.</p>
+<nav class="nav"><a href="#family">Overview</a><a href="#chain">1 · Chain</a><a href="#hmm">2 · Hidden Markov model</a><a href="#mdp">3 · Decision process</a><a href="#play">4 · Play</a></nav>
+
+<h2 id="family">One assumption, three models</h2>
+<p>All three models assume that the next state depends only on the current state. This is the Markov property. The hidden Markov model keeps that assumption for a layer of states you cannot see, and adds a layer you can see. The decision process keeps it and adds a person who chooses actions and collects rewards.</p>
+<figure>{{fig0}}<figcaption><b>Figure 0.</b> The same three mood states in each model. Left: the states are seen directly. Middle: the states are hidden and only a weekly rating is seen. Right: an action, chosen each week, changes where the state goes next and earns a reward.</figcaption></figure>
+<div class="key"><span><i style="background:var(--d)"></i>D, depressed</span><span><i style="background:var(--e)"></i>E, euthymic</span><span><i style="background:var(--m)"></i>M, elevated</span><span><i style="background:var(--p)"></i>a distribution over states</span><span><i style="background:var(--b)"></i>what a state gives out</span></div>
+<p>The colours mean the same thing in every figure and formula. Violet marks ratings in Part 2 and rewards in Part 3.</p>
+
+<p class="part">Part 1</p>
+<h2 id="chain">Markov chain</h2>
+<h3>Mood as a state that moves week to week</h3>
+<p>A Markov chain describes a system that is in one of a few states and moves between them in steps. Here the system is one person's mood, a step is one week, and there are three states: depressed (<span class="cd">D</span>), euthymic (<span class="ce">E</span>) and elevated (<span class="cm">M</span>). Each week the person stays or moves. The chance of each move depends only on this week's state.</p>
+<p>Figure 1 shows the whole model. Each arrow is a possible move. Its thickness and its number give the probability of that move in one week, and its colour is the state it starts from. Most of the probability sits on the loops, because a mood state usually lasts longer than a week.</p>
+<figure>{{fig1}}<figcaption><b>Figure 1.</b> The toy chain. The numbers on arrows leaving one state add up to 1.</figcaption></figure>
+
+<h3>The transition matrix</h3>
+<p>The whole chain fits in one table of numbers, the transition matrix \(P\). Row \(i\) holds the probabilities of next week's state, given that this week's state is \(i\):</p>
+\[ P_{ij} = \Pr(s_{t+1}=j \mid s_t=i) \]
+<p>Here \(s_t\) is the state in week \(t\), each of \(i\) and \(j\) stands for one of \(\cD{D},\cE{E},\cM{M}\), and \(\Pr(A\mid B)\) is the probability of \(A\) given \(B\). For the toy model, with rows for this week and columns for next week:</p>
+\[ P=\begin{array}{c|ccc} & \cD{D} & \cE{E} & \cM{M}\\ \hline \cD{D} & 0.80 & 0.18 & 0.02\\ \cE{E} & 0.06 & 0.90 & 0.04\\ \cM{M} & 0.15 & 0.25 & 0.60\end{array} \]
+<p>Each row sums to 1, because next week the person must be in some state. The Markov property says that older weeks add nothing once this week is known:</p>
+\[ \Pr(s_{t+1}\mid s_t, s_{t-1},\dots,s_0) = \Pr(s_{t+1}\mid s_t) \]
+<p>This is a modelling choice, not a fact about mood. The section on episode length below shows one pattern it rules out.</p>
+
+<h3>Forecasting several weeks ahead</h3>
+<p>To forecast, write the uncertainty about week \(t\) as a row vector \(\cP{p_t} = (\cP{p_t}(\cD{D}),\, \cP{p_t}(\cE{E}),\, \cP{p_t}(\cM{M}))\): the probability of each state in that week. Many texts write \(\pi\) for this vector; this page keeps \(\pi\) for the policy in Part 3. Next week's probability of state \(j\) collects every route into \(j\). For each state \(i\), it takes the chance of being in \(i\) times the chance of moving from \(i\) to \(j\), and adds these up:</p>
+\[ \cP{p_{t+1}}(j) = \sum_{i} \cP{p_t}(i)\,P_{ij} \]
+<p>In matrix form, with \(\cP{p_t}\) as a row vector, the same rule reads:</p>
+\[ \cP{p_{t+1}} = \cP{p_t}\,P \]
+<p>Doing this \(t\) times gives \(\cP{p_t} = \cP{p_0}P^{t}\), where \(P^t\) is \(P\) multiplied by itself \(t\) times.</p>
+<div class="work">
+<p>Start with a person who is euthymic for sure, so \(\cP{p_0} = (0,\,1,\,0)\).</p>
+<p>After one week, \(\cP{p_1}=\cP{p_0}P\) is simply row \(\cE{E}\) of \(P\): \((0.06,\,0.90,\,0.04)\).</p>
+<p>After two weeks, the depressed entry adds the three routes into \(\cD{D}\), from \(\cD{D}\), \(\cE{E}\) and \(\cM{M}\):</p>
+\[ \begin{aligned} \cP{p_2}(\cD{D}) &= 0.06\times0.80 + 0.90\times0.06 \\ &\quad + 0.04\times0.15 \;=\; 0.108 \end{aligned} \]
+<p>The full vector is \(\cP{p_2} = (0.108,\,0.831,\,0.061)\).</p>
+</div>
+<figure>{{fig2}}<figcaption><b>Figure 2.</b> \(\cP{p_t}\) for weeks 0 to 20, from two different starts. Each bar splits 100% of the probability among the three states. By week 20 both starts give the same mix.</figcaption></figure>
+
+<h3>The stationary distribution</h3>
+<p>In Figure 2 the distribution stops changing after about 20 weeks, and it ends at the same point from either start. That end point is the stationary distribution \(\cP{p^{*}}\). One more week of the chain leaves it unchanged:</p>
+\[ \cP{p^{*}} = \cP{p^{*}}\,P, \qquad \textstyle\sum_j \cP{p^{*}}(j) = 1 \]
+<p>So \(\cP{p^{*}}\) is a left eigenvector of \(P\) with eigenvalue 1, scaled so its entries sum to 1. For the toy chain, \(\cP{p^{*}} = (0.258,\,0.663,\,0.079)\). Over a long stretch, this person spends about 26% of weeks depressed, 66% euthymic and 8% elevated.</p>
+<p>Every start converges to one \(\cP{p^{*}}\) when two conditions hold. Every state can be reached from every other state, which makes the chain <em>irreducible</em>. The chain does not cycle through its states on a fixed rhythm, which makes it <em>aperiodic</em>. Every entry of the toy \(P\) is above zero, so both conditions hold.</p>
+
+<h3>How long an episode lasts</h3>
+<p>In each week spent in state \(i\), the person leaves with probability \(1-P_{ii}\), whatever happened before. So the length \(k\) of a stay follows a geometric distribution:</p>
+\[ \Pr(\text{stay lasts } k \text{ weeks}) = P_{ii}^{\,k-1}\,(1-P_{ii}) \]
+\[ \mathbb{E}[\text{length of stay}] = \frac{1}{1-P_{ii}} \]
+<p>The first factor is the chance of staying \(k-1\) times in a row, and the second is the chance of leaving in week \(k\). \(\mathbb{E}\) means the expected value, the long-run average. The mean stays are \(1/(1-0.80)=5\) weeks in \(\cD{D}\), 10 weeks in \(\cE{E}\) and 2.5 weeks in \(\cM{M}\).</p>
+<figure>{{fig3}}<figcaption><b>Figure 3.</b> Length of a stay in \(\cD{D}\). The tallest bar is always the first week, and each later bar is 0.80 times the one before.</figcaption></figure>
+<p>This shape follows directly from the Markov property. The chance of leaving a depressed stay is 20% in its first week and still 20% in its fifteenth. If, in real data, episodes became harder or easier to leave as they went on, a chain with one state per mood could not fit that pattern. A common fix that stays within Markov models is to split a state into sub-states, such as early and late depression, so that the time already spent becomes part of the state.</p>
+
+<h3>Estimating P from data</h3>
+<p>When the weekly states have been recorded, \(P\) is estimated by counting. Let \(n_{ij}\) be the number of week-to-week steps that went from state \(i\) to state \(j\). Then</p>
+\[ \hat P_{ij} = \frac{n_{ij}}{\sum_{k} n_{ik}} \]
+<p>The hat marks an estimate, and the denominator is the number of steps that left state \(i\). This is the maximum-likelihood estimate: the \(P\) under which the recorded sequence is most probable. How precise each row is depends on how many steps leave that state. The code below simulates 200 weeks from the toy chain and estimates \(P\) back. Row \(\cE{E}\) rests on 124 steps and lands close to the truth. Row \(\cM{M}\) rests on 25 steps and puts the chance of staying elevated at 0.76, against a true 0.60.</p>
+
+<h3>Code</h3>
+{{code1}}
+
+<p class="part">Part 2</p>
+<h2 id="hmm">Hidden Markov model</h2>
+<h3>When the state cannot be seen</h3>
+<p>In practice nobody observes the mood state itself. What arrives each week is a self-rating: low, ok or high. A depressed week usually gives "low", but sometimes "ok". A hidden Markov model (HMM) keeps the chain from Part 1 as a hidden layer and adds an observed layer. Each week the hidden state moves according to the transition matrix, and then produces one rating, with probabilities that depend only on that week's hidden state.</p>
+<figure>{{fig4}}<figcaption><b>Figure 4.</b> Five weeks of an HMM. The top row moves by the transition matrix \(A\). Each dashed arrow draws a rating from the emission matrix \(\cB{B}\). Only the bottom row is ever recorded.</figcaption></figure>
+
+<h3>The parts of an HMM</h3>
+<ul>
+<li>\(\cP{p_0}\) is the distribution of the hidden state in week 1. Here it is the stationary distribution from Part 1.</li>
+<li>\(A\) is the transition matrix of the hidden states. It is the matrix \(P\) from Part 1; HMM texts call it \(A\).</li>
+<li>\(\cB{B}\) is the emission matrix, \(\cB{B_{jk}} = \Pr(o_t=k\mid s_t=j)\): the probability that hidden state \(j\) produces rating \(k\). Here \(o_t\) is the rating in week \(t\).</li>
+</ul>
+\[ \cB{B}=\begin{array}{c|ccc} & \text{low} & \text{ok} & \text{high}\\ \hline \cD{D} & 0.70 & 0.25 & 0.05\\ \cE{E} & 0.15 & 0.70 & 0.15\\ \cM{M} & 0.05 & 0.30 & 0.65\end{array} \]
+<p>Each row of \(\cB{B}\) sums to 1. The rows overlap, and that overlap is what makes the problem hard: an "ok" rating is fairly likely from all three states.</p>
+<p>The probability of one full story, hidden states and ratings for weeks 1 to \(T\), is a product. It is the start, then one rating per week, and one transition between each pair of weeks:</p>
+\[ \Pr(s_{1:T},\,o_{1:T}) = \cP{p_0}(s_1)\,\cB{B_{s_1 o_1}}\prod_{t=2}^{T} A_{s_{t-1}s_t}\,\cB{B_{s_t o_t}} \]
+<p>The notation \(s_{1:T}\) means the whole sequence \(s_1,\dots,s_T\). The model answers three questions. Which state is the person in this week, given the ratings so far? That is filtering. Which single sequence of states best explains all the ratings? That is decoding. What are \(A\) and \(\cB{B}\), if only ratings were ever recorded? That is learning.</p>
+
+<h3>The forward algorithm, for filtering</h3>
+<p>Filtering keeps a belief \(\cP{\alpha_t}(j) = \Pr(s_t=j\mid o_1,\dots,o_t)\): the probability of each hidden state this week, given every rating up to this week. Each week the belief is updated in two moves. First it is pushed one week forward with \(A\), exactly as in Part 1. Then each state's share is multiplied by how likely that state was to give the new rating, and the three numbers are rescaled to sum to 1:</p>
+\[ \cP{\alpha_t}(j) = \frac{\cB{B_{j o_t}}\sum_i \cP{\alpha_{t-1}}(i)\,A_{ij}}{\sum_{j'}\cB{B_{j' o_t}}\sum_i \cP{\alpha_{t-1}}(i)\,A_{ij'}} \]
+<p>This is Bayes' rule, applied once per week. The forward push gives the prior, the column of \(\cB{B}\) for the new rating gives the likelihood, and the denominator rescales so the belief sums to 1.</p>
+<div class="work">
+<p>Week 1, rating "ok". The prior is \(\cP{p_0}=(0.258,\,0.663,\,0.079)\). The likelihood is column "ok" of \(\cB{B}\): \((0.25,\,0.70,\,0.30)\). Their product is \((0.065,\,0.464,\,0.024)\), which sums to 0.552. Dividing gives \(\cP{\alpha_1}=(0.12,\,0.84,\,0.04)\).</p>
+<p>Week 2, rating "low". The forward push gives \(\cP{\alpha_1}A=(0.150,\,0.788,\,0.062)\). The likelihood is column "low": \((0.70,\,0.15,\,0.05)\). The product is \((0.105,\,0.118,\,0.003)\), which sums to 0.226. Dividing gives \(\cP{\alpha_2}=(0.46,\,0.52,\,0.01)\).</p>
+</div>
+<p>One "low" rating raised the belief in \(\cD{D}\) from 15% to 46%, but \(\cE{E}\) still leads, because \(\cE{E}\) was much more likely beforehand. A second "low" week takes \(\cD{D}\) to 77%.</p>
+<figure>{{fig5}}<figcaption><b>Figure 5.</b> Twelve weekly ratings. The bars are the filtered belief \(\cP{\alpha_t}\). The "filter" row is the most probable state each week from the bars. The "Viterbi" row is the single most probable path given all twelve weeks. Week 4 is shaded.</figcaption></figure>
+
+<h3>The Viterbi algorithm, for decoding</h3>
+<p>Filtering answers week by week and uses only the past. The Viterbi algorithm looks at all the weeks together and finds the single most probable sequence of hidden states. It runs like the forward algorithm with the sum replaced by a maximum, and it stores which earlier state gave each maximum:</p>
+\[ \delta_t(j) = \cB{B_{j o_t}}\;\max_i\;\delta_{t-1}(i)\,A_{ij} \]
+<p>Here \(\delta_t(j)\) is the probability of the best path that ends in state \(j\) at week \(t\). At the last week, the algorithm takes the state with the largest \(\delta\) and follows the stored back-pointers to week 1.</p>
+<p>In Figure 5 the two methods disagree in weeks 1, 2, 4 and 8. Take week 4. Its rating is "ok", and with only weeks 1 to 4 in view the filter says \(\cE{E}\) at 59%. Viterbi also sees the three "low" weeks that follow. Around week 4 it compares staying in \(\cD{D}\), the path \(\cD{D}\to\cD{D}\to\cD{D}\), with leaving and coming back, the path \(\cD{D}\to\cE{E}\to\cD{D}\):</p>
+\[ \begin{aligned} \text{stay: }\; & 0.80\times\cB{0.25}\times0.80 = 0.16 \\ \text{switch: }\; & 0.18\times\cB{0.70}\times0.06 = 0.0076 \end{aligned} \]
+<p>The violet number is the chance of an "ok" rating from the middle state. One "ok" week inside a depressed run is about 20 times more probable than two switches in two weeks, so Viterbi keeps week 4 in \(\cD{D}\). Filtering suits a decision that has to be made this week with the data in hand. Decoding suits labelling a finished record.</p>
+
+<h3>Fitting A and B from ratings alone</h3>
+<p>When the hidden states were never recorded, \(A\) and \(\cB{B}\) cannot be counted as in Part 1. The Baum–Welch algorithm, which is the expectation–maximisation (EM) algorithm for HMMs, estimates them in a loop:</p>
+<ol>
+<li>Start from a guess of \(A\) and \(\cB{B}\).</li>
+<li>With the current guess, compute for every week how probable each hidden state was, and how probable each transition was, using all the ratings. This is the E-step.</li>
+<li>Re-estimate \(A\) and \(\cB{B}\) by counting as in Part 1, using those probabilities as fractional counts. This is the M-step.</li>
+<li>Repeat until the log-likelihood of the ratings stops rising.</li>
+</ol>
+<p>Three practical points follow from how EM works.</p>
+<ul>
+<li>EM converges to the nearest maximum of the likelihood, which may be a local one. Fit from several random starts and keep the fit with the highest log-likelihood. In the code below, 10 starts end at log-likelihoods from −5,046 to −4,869.</li>
+<li>The fitted states come without names, so state 0 of a fit can be any mood. Each state is named by its emission row: the state that mostly gives "low" is \(\cD{D}\). This problem is called label switching.</li>
+<li>The number of hidden states is a choice, not an output. Fits with different numbers of states are compared with a criterion that penalises extra parameters, such as BIC, and the states must still make clinical sense.</li>
+</ul>
+<p>With 100 simulated people rated for 52 weeks each, the best of 10 fits recovers every entry of the toy \(A\) and \(\cB{B}\) to within 0.08. The largest errors are in the elevated state, which is the rarest.</p>
+
+<h3>Code</h3>
+{{code2}}
+
+<p class="part">Part 3</p>
+<h2 id="mdp">Markov decision process</h2>
+<h3>Adding choices</h3>
+<p>The chain and the HMM describe a person to whom moods happen. A Markov decision process (MDP) describes a person who acts. Each week, in state \(s\), the person chooses an action \(a\). This toy has two actions: <b>rest</b> (pull back and cut activities) and <b>activate</b> (keep up activities and contacts). The action changes the probabilities of next week's state, and the week gives a reward \(\cB{r}\): one number for how good the week feels. The person wants a high total of rewards over the coming weeks.</p>
+<figure>{{fig6}}<figcaption><b>Figure 6.</b> For each state and action, the reward for this week (left) and the distribution of next week's state (bar).</figcaption></figure>
+<p>The trade-off is built into the toy numbers on purpose.</p>
+<ul>
+<li>In \(\cD{D}\), activating feels worse this week (\(\cB{-1.5}\) against \(\cB{-1}\)) and more than doubles the chance of reaching \(\cE{E}\) next week (0.33 against 0.14).</li>
+<li>In \(\cM{M}\), activating feels better this week (\(\cB{1.6}\) against \(\cB{0.5}\)) and raises the chance of dropping into \(\cD{D}\) from 0.10 to 0.35.</li>
+<li>In \(\cE{E}\), the two actions differ only a little.</li>
+</ul>
+
+<h3>The parts of an MDP</h3>
+<p>An MDP has five parts, written \((\mathcal S,\mathcal A,P,\cB{R},\gamma)\).</p>
+<ul>
+<li>\(\mathcal S\) is the set of states (\(\cD{D},\cE{E},\cM{M}\)) and \(\mathcal A\) the set of actions (rest, activate).</li>
+<li>\(P(s'\mid s,a)\) is the probability of moving to state \(s'\) after taking action \(a\) in state \(s\). There is one transition matrix for each action.</li>
+<li>\(\cB{R(s,a)}\) is the reward for taking action \(a\) in state \(s\).</li>
+<li>\(\gamma\), between 0 and 1, is the discount factor. A reward \(k\) weeks ahead counts \(\gamma^k\) times as much as the same reward now. With \(\gamma=0.5\), a reward 3 weeks ahead counts 0.125 of its size; with \(\gamma=0.9\) it counts 0.73.</li>
+</ul>
+<p>The return is the discounted sum of rewards from week \(t\) on:</p>
+\[ G_t = \cB{r_t} + \gamma\,\cB{r_{t+1}} + \gamma^2\cB{r_{t+2}} + \dots = \sum_{k\ge0}\gamma^k\,\cB{r_{t+k}} \]
+<p>A policy \(\pi\) says which action to take in each state, \(a=\pi(s)\). The value \(V^{\pi}(s)\) is the expected return from starting in \(s\) and following \(\pi\). The action value \(Q^{\pi}(s,a)\) is the expected return from taking \(a\) in \(s\) first and following \(\pi\) afterwards.</p>
+
+<h3>The Bellman equation and value iteration</h3>
+<p>The best achievable value \(V^{*}(s)\) satisfies one equation. The value of a state is the best, over actions, of this week's reward plus the discounted expected value of next week's state:</p>
+\[ \begin{aligned} V^{*}(s) = \max_{a}\Big[\,&\cB{R(s,a)} \\ &+ \gamma\sum_{s'}P(s'\mid s,a)\,V^{*}(s')\Big] \end{aligned} \]
+<p>The expression in the bracket is \(Q^{*}(s,a)\), and the best policy takes the action with the larger \(Q^{*}\) in each state. Value iteration solves the equation by repetition. It starts with \(V=0\) for every state, computes the right-hand side, puts the result back in as \(V\), and repeats until \(V\) stops changing. Each pass is called a Bellman backup. With \(\gamma\) below 1, the repetition always converges.</p>
+<div class="work">
+<p>A backup for \(\cD{D}\) at \(\gamma=0.9\), using the converged values \(V^{*}(\cD{D})=1.90\), \(V^{*}(\cE{E})=7.31\) and \(V^{*}(\cM{M})=6.38\):</p>
+<p>After rest, the expected value of next week's state is</p>
+\[ \begin{aligned} &0.85\times1.90 + 0.14\times7.31 \\ &\quad + 0.01\times6.38 = 2.702 \end{aligned} \]
+\[ Q^{*}(\cD{D},\text{rest}) = \cB{-1} + 0.9\times2.702 = 1.43 \]
+<p>After activate, it is</p>
+\[ \begin{aligned} &0.65\times1.90 + 0.33\times7.31 \\ &\quad + 0.02\times6.38 = 3.775 \end{aligned} \]
+\[ \begin{aligned} Q^{*}(\cD{D},\text{activate}) &= \cB{-1.5} + 0.9\times3.775 \\ &= 1.90 \end{aligned} \]
+<p>Activating wins in \(\cD{D}\), although it feels worse this week, because it moves more of next week's probability into \(\cE{E}\), the state with the highest value.</p>
+</div>
+
+<h3>One parameter flips the policy</h3>
+<p>The discount factor sets how much the future counts, and in this toy it decides the policy. Figure 7 shows the best action in each state as \(\gamma\) runs from 0 to 1.</p>
+<figure>{{fig7}}<figcaption><b>Figure 7.</b> Best action by state and discount factor, from value iteration. Dashed lines mark where the best action changes.</figcaption></figure>
+<ul>
+<li>Below \(\gamma\approx0.63\), the best policy is rest in \(\cD{D}\) and activate in \(\cM{M}\). Each choice gives the better week now and costs later weeks.</li>
+<li>Between 0.63 and 0.78, the best action in \(\cD{D}\) becomes activate.</li>
+<li>Above \(\gamma\approx0.78\), the best action in \(\cM{M}\) also becomes rest.</li>
+<li>In \(\cE{E}\), activate is best for every \(\gamma\) above 0, by a small margin.</li>
+</ul>
+<p>With the same states, transitions and rewards, a short-sighted agent withdraws when low and pushes on when high, and a far-sighted agent does the opposite. Because \(\gamma\) is a single number, it can be estimated from one person's choices and compared between people. That is how RL models are used as measurement tools: their parameters are fitted to each person's behaviour.</p>
+
+<h3>Back to a Markov chain</h3>
+<p>Once the policy is fixed, nothing is left to choose, and the MDP becomes a Markov chain with one transition matrix:</p>
+\[ P^{\pi}_{ij} = P\big(j\mid i,\pi(i)\big) \]
+<p>Row \(i\) of \(P^{\pi}\) is the row of whichever action \(\pi\) takes in state \(i\). Everything in Part 1 now applies, including the stationary distribution. Under the policy that is best at \(\gamma=0.5\), the person spends 32% of weeks depressed in the long run. Under the policy that is best at \(\gamma=0.9\), the figure is 13%.</p>
+<figure>{{fig8}}<figcaption><b>Figure 8.</b> Long-run share of weeks in each state, \(\cP{p^{*}}\) of \(P^{\pi}\), under the two policies.</figcaption></figure>
+
+<h3>Q-learning, when P and R are unknown</h3>
+<p>Value iteration needs \(P\) and \(\cB{R}\). A person, or an animal in a task, does not have them and has to learn from experience. Q-learning keeps an estimate \(Q(s,a)\). After each week, with state \(s\), action \(a\), reward \(\cB{r}\) and next state \(s'\), it moves the estimate toward what that week suggests:</p>
+\[ \delta = \cB{r} + \gamma\max_{a'}Q(s',a') - Q(s,a) \]
+\[ Q(s,a)\leftarrow Q(s,a)+\eta\,\delta \]
+<p>Here \(\delta\) is the reward prediction error: how much better or worse the week turned out than \(Q(s,a)\) predicted. \(\eta\), between 0 and 1, is the learning rate; many texts write \(\alpha\), which this page already uses for the HMM belief. Q-learning never estimates \(P\). It learns the values directly, so it is called model-free. Value iteration uses \(P\) and \(\cB{R}\), so it is called model-based.</p>
+<p>When an RL model is fitted to a person's choices, each choice is usually treated as noisy, through a softmax rule:</p>
+\[ \Pr(a\mid s) = \frac{e^{\beta\,Q(s,a)}}{\sum_{a'}e^{\beta\,Q(s,a')}} \]
+<p>Here \(\beta\ge0\) is the inverse temperature. With \(\beta=0\) choices are random; with a large \(\beta\) the action with the higher \(Q\) is chosen almost every time. The free parameters \(\eta\), \(\beta\) and \(\gamma\) are then estimated for each person by maximum likelihood, the same principle as \(\hat P\) in Part 1.</p>
+<p>In the code below, a Q-learner runs for 200,000 simulated weeks at \(\gamma=0.9\). It takes a random action 10% of the time (\(\varepsilon=0.1\)) so that it keeps trying both actions. It ends with the same policy as value iteration: activate in \(\cD{D}\) and \(\cE{E}\), rest in \(\cM{M}\). Its \(Q\) values are rougher than the exact ones, because a fixed learning rate keeps moving them with every new week.</p>
+
+<h3>Code</h3>
+{{code3}}
+
+<p class="part">Part 4</p>
+<h2 id="play">Play with the three models</h2>
+<p>Each panel runs the toy model from the parts above, live in the page.</p>
+</div>
+{{labs}}
+<div class="wrap" style="padding-top:0">
+<p class="note">Toy model throughout: three mood states, weekly steps, invented probabilities and rewards. It keeps the structure of each model. It drops what real data add: differences between people, symptom scores on a scale rather than three categories, and a time step chosen to match how fast mood changes. Teaching aid, not a clinical tool. The Python code needs <code>numpy</code>; Part 2 also needs <code>hmmlearn</code> (<code>pip install hmmlearn</code>).</p>
+</div>
+{{script}}
+</body>
+</html>
