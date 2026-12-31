@@ -32,6 +32,8 @@ a milestone.
 | clinical-minimal      | 0.1.0   |
 | bullet-reconstruct    | 0.1.0   |
 | vi-stock-screen-research | 0.1.0 |
+| vi-stock-trends       | 0.1.0   |
+| stock-reversal-chart  | 0.1.0   |
 | tutor                 | 0.3.0   |
 | design-md-generator   | 0.2.0   |
 | idea-to-3d            | 2.1.0   |
@@ -174,6 +176,10 @@ The version lives in `plugins/<name>/.claude-plugin/plugin.json` only; the
   than 8 fiscal years) → 56-1 / 10-K, and ships a multi-page Word report + Excel valuation model
   through clinical-minimal. Intent-lock first in both modes. One skill + `/vi-screen`,
   `/vi-research`; TradingView MCP bundled.
+- **vi-stock-trends** — statements, price history and value reading of one stock on one Thai page.
+  Skill + `/stock-trends`.
+- **stock-reversal-chart** — Elliott Wave, Fibonacci, SMA, MACD, RSI and reversal signs of one
+  stock, with each signal's own record. Skill + `/reversal-chart`.
 
 - **tutor** — chunked teaching for fields below the owner's specialist level (category
   `education`). Contract locked 2026-10-12, revised in 0.3.0: a picker interview before every chunk (know,
@@ -213,6 +219,13 @@ The version lives in `plugins/<name>/.claude-plugin/plugin.json` only; the
 
 ## Recent milestones
 
+- **2026-12-31** — Added **vi-stock-trends 0.1.0** and **stock-reversal-chart 0.1.0** (category
+  `finance`). Data routes checked that day: the terms of Jitta and StockAnalysis bar automated
+  reading, so both are links only; the FMP free plan gives US statements (5 years) and daily prices
+  from 2015 and refuses Thai and Hong Kong symbols; those go through EODHD on Firecrawl (20 credits a
+  stock) or the company's own filing. Tried on KO, NKE, BABA, NVDA (prices), KO, BDMS and 0027
+  (statements). **Still open:** no real EODHD answer has gone through the scripts yet, because the
+  Firecrawl credits were used up; try BDMS and 0027 first.
 - **2026-11-11** — **intent-lock 1.1.0**: the Misread Ledger page was rebuilt (three views: Overview timeline, Checks by health, Log; merge and undo for duplicate checks). The skills now write a mismatch `type` (`shape`, `frame`, `depth`, `structure`, `other`) on entries and checks and append each fire date to `fire_dates`. The page owns `merged_into`, `merged_from`, `merge_prev_text` and `merge_prev_last_fired`; the skills never write them. Page source and tests were built in a scratch session folder, not in this repo.
 
 - **2026-11-11** — **concept-lab 1.4.0**: field packs for endocrinology, general psychiatry and computational psychiatry under `references/fields/`, read first in Step 1. The owner first asked for a separate plugin for the three fields; a check of 210 skill descriptions showed concept-lab already owns "one concept, one interactive page, its own artifact", so he chose to nest the specialisation inside it: no new skill, command or trigger phrase (description 1019 of 1024 characters). Endocrinology is for his partner, an endocrine fellow, who opens the published pages by link. Packs hold pictures and source rules, not clinical numbers. Not yet judged on a real page by either reader.

@@ -317,6 +317,34 @@
         "work-log",
         "html-report"
       ]
+    },
+    {
+      "name": "vi-stock-trends",
+      "source": "./plugins/vi-stock-trends",
+      "description": "One stock on one phone page, for a value investor: yearly statement trends, price history with range buttons, valuation against its own past year ends, and a sourced analysis in Thai. Thai, Hong Kong and US stocks. Data from FMP, EODHD through Firecrawl, and the company's own filings; missing years stay missing, and it never says buy or sell.",
+      "category": "finance",
+      "keywords": [
+        "value-investing",
+        "financial-statements",
+        "price-history",
+        "stock-charts",
+        "set-thailand",
+        "hong-kong"
+      ]
+    },
+    {
+      "name": "stock-reversal-chart",
+      "source": "./plugins/stock-reversal-chart",
+      "description": "Technical read of one stock on one phone page, built to find reversals: Elliott Wave counted by rule (main count, alternative, and the price that proves each wrong), Fibonacci, SMA, MACD, RSI, divergence, double tops and bottoms, head and shoulders, and how often each signal worked on that stock before. Thai, Hong Kong and US stocks. It never says buy or sell.",
+      "category": "finance",
+      "keywords": [
+        "technical-analysis",
+        "elliott-wave",
+        "fibonacci",
+        "macd",
+        "rsi",
+        "reversal-pattern"
+      ]
     }
   ]
 }

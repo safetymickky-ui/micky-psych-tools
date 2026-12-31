@@ -1,0 +1,17 @@
+{
+  "name": "vi-stock-trends",
+  "version": "0.1.0",
+  "description": "One stock on one phone page, for a value investor: yearly statement trends, price history with range buttons, valuation against its own past year ends, and a sourced analysis in Thai. Thai, Hong Kong and US stocks. Data from FMP, EODHD through Firecrawl, and the company's own filings; missing years stay missing, and it never says buy or sell.",
+  "author": {
+    "name": "Thanawat Suharit (Micky)"
+  },
+  "license": "MIT",
+  "keywords": [
+    "value-investing",
+    "financial-statements",
+    "price-history",
+    "stock-charts",
+    "set-thailand",
+    "hong-kong"
+  ]
+}
