@@ -1,0 +1,17 @@
+{
+  "name": "stock-reversal-chart",
+  "version": "0.1.0",
+  "description": "Technical read of one stock on one phone page, built to find reversals: Elliott Wave counted by rule (main count, alternative, and the price that proves each wrong), Fibonacci, SMA, MACD, RSI, divergence, double tops and bottoms, head and shoulders, and how often each signal worked on that stock before. Thai, Hong Kong and US stocks. It never says buy or sell.",
+  "author": {
+    "name": "Thanawat Suharit (Micky)"
+  },
+  "license": "MIT",
+  "keywords": [
+    "technical-analysis",
+    "elliott-wave",
+    "fibonacci",
+    "macd",
+    "rsi",
+    "reversal-pattern"
+  ]
+}

@@ -62,6 +62,10 @@ Match the request to the row whose **Use when** fits, then take its **Route**. S
 | Interview me on how a visual build should look before it is built, or show and manage my saved look guidance | visual-lock | `/visual-lock` |
 | when the user says "summarize this session", "session summary", "recap this session", "what did we do in this session", "summary of what was done", "wrap up this session", "handoff summary", "สรุป… | session-recap | skill `session-recap` |
 | Summarize what was done in this session as one page (a private artifact, or an HTML file) | session-recap | `/recap` |
+| when the user names a stock and asks for its statements, trends, price history or a quick value read: \"ดูงบย้อนหลัง\", \"วิเคราะห์หุ้น BDMS\", \"กราฟราคาหุ้น\", \"ราคาหุ้นย้อนหลัง\"… | vi-stock-trends | skill `vi-stock-trends` |
+| One phone page for one stock - statement trends, price history, valuation against its own past | vi-stock-trends | `/stock-trends` |
+| when the user asks for technical analysis of a stock: \"ดูกราฟเทคนิค\", \"นับคลื่น Elliott\", \"Elliott Wave\", \"หาจุดกลับตัว\", \"reversal pattern\", \"Fibonacci\", \"ดู MACD RSI\", \"SMA… | stock-reversal-chart | skill `stock-reversal-chart` |
+| Technical page for one stock - Elliott Wave counts, Fibonacci, SMA, MACD, RSI and reversal signs | stock-reversal-chart | `/reversal-chart` |
 
 ## Plugins
 
@@ -279,3 +283,21 @@ Keywords: session-summary, recap, handoff, work-log, html-report
 
 - **skill `session-recap`** (skill) — Writes a summary of what was done in this session as one page: what is still open, what was done with its evidence (files, commits, pull requests, artifacts), what was decided and by whom, what was checked, and what was…
 - **`/recap`** (command) — Summarize what was done in this session as one page (a private artifact, or an HTML file)
+
+### vi-stock-trends — finance
+
+One stock on one phone page, for a value investor: yearly statement trends, price history with range buttons, valuation against its own past year ends, and a sourced analysis in Thai. Thai, Hong Kong and US stocks. Data from FMP, EODHD through Firecrawl, and the company's own filings; missing years stay missing, and it never says buy or sell.
+
+Keywords: value-investing, financial-statements, price-history, stock-charts, set-thailand, hong-kong
+
+- **skill `vi-stock-trends`** (skill) — "Shows one stock the way a value investor reads it, on one phone page in Thai: yearly statement trends, price history with 1 to 10 year buttons, valuation against its own past, and a sourced analysis.
+- **`/stock-trends`** (command) — One phone page for one stock - statement trends, price history, valuation against its own past
+
+### stock-reversal-chart — finance
+
+Technical read of one stock on one phone page, built to find reversals: Elliott Wave counted by rule (main count, alternative, and the price that proves each wrong), Fibonacci, SMA, MACD, RSI, divergence, double tops and bottoms, head and shoulders, and how often each signal worked on that stock before. Thai, Hong Kong and US stocks. It never says buy or sell.
+
+Keywords: technical-analysis, elliott-wave, fibonacci, macd, rsi, reversal-pattern
+
+- **skill `stock-reversal-chart`** (skill) — "Reads one stock's daily chart for reversal signs and puts it on one phone page in Thai: Elliott Wave counted by rule with a main count, an alternative and the price that proves each wrong, plus Fibonacci levels, SMA, M…
+- **`/reversal-chart`** (command) — Technical page for one stock - Elliott Wave counts, Fibonacci, SMA, MACD, RSI and reversal signs

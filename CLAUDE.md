@@ -229,6 +229,20 @@ description changes (`/new-plugin` and `/refine-plugin` do this automatically).
   clinical-minimal. Intent-lock is the mandatory Step 0 gate in both modes; TradingView MCP bundled
   in `.mcp.json`; no vault filing. One skill + `/vi-screen` and `/vi-research`; screen criteria and
   report contract under its `skills/vi-stock-screen-research/references/`.
+- **vi-stock-trends** — one stock's statements, price history and value reading on one Thai phone
+  page (category `finance`): trends in revenue, profit, margins, cash against profit, ROE/ROIC, net
+  debt, dividends and share count; the price against past year-end P/E; strengths, concerns and what
+  the figures cannot answer. US from the FMP connector; Thailand and Hong Kong from EODHD through
+  Firecrawl or the company's own filing; any market from a CSV. Jitta and StockAnalysis bar automated
+  reading, so the page links to them and the plugin never opens them. Every figure carries its source
+  and date, a missing year shows as missing, and it never says buy or sell. One skill +
+  `/stock-trends`; stdlib scripts, tests under the plugin's `tests/`.
+- **stock-reversal-chart** — the technical twin (category `finance`): Elliott Wave count by the hard
+  rules in code (main count, alternative, and the price that proves each wrong), Fibonacci, SMA, MACD,
+  RSI, divergence and chart patterns, plus how often each signal was right on that stock against any
+  day. Same data routes. One skill + `/reversal-chart`. It shares `scripts/prices.py`,
+  `scripts/page.py` and `references/data-sources.md` with vi-stock-trends as **identical copies**:
+  change both, the tests fail when they differ.
 
 - **tutor** — teaches a new field chunk by chunk in the way the owner locked on 2026-10-12: a
   picker interview before every chunk (what he knows, why, how deep; no guess), then the chunk
