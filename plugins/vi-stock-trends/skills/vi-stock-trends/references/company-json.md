@@ -20,6 +20,9 @@ screenshot.
   shows none, write the day it was read, as `อ่านเมื่อ 31 ธ.ค. 2026`. `short` goes under charts.
 - `years`: four-digit common-era fiscal years. `src` is the year's usual source; a figure from
   elsewhere names its own.
+- `shares_now`, optional, beside `years`: `{"v": 208.9, "src": "q3"}`, the shares outstanding on the
+  cover of the newest filing. Market value then uses it. Add it when buybacks or new shares moved
+  the count by over 3% a year; without it the page uses last year's average and says so.
 - **A figure the source does not give is left out.** Do not write 0, an average or a guess.
 
 Fields: `revenue`, `gross_profit`, `operating_income`, `interest_expense`, `pretax`, `tax`,
@@ -36,3 +39,10 @@ assets when the report lists them apart.
 shares misses net income by over 5%, or when a figure jumps as if the unit were wrong. Go
 back to the source and fix the figure; never edit it to pass. A `NOTE` about assets being larger
 usually means the report has non-controlling interests: add them as `minority`.
+
+`statements.py merge company.json filing.json` lays the company's own document over the data
+service. It fills gaps; where the two differ by over 2%, the filing's figure is used and the page
+lists the difference. The second file needs only the years and lines that the filing gives.
+
+Owners' equity can be zero or negative after years of buybacks. ROE and P/B do not exist then, and
+the page says why. Lean on net debt, interest cover, ROIC and buybacks instead.

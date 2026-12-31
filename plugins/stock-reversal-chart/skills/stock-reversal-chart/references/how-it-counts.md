@@ -6,7 +6,8 @@ changed.
 ## Swing points
 
 A high or low counts as a swing once the price has moved away from it by a set multiple of
-the stock's normal daily range (median ATR 14 as a share of price). The newest swing is still
+the stock's normal daily range (median ATR 14 as a share of price). The ratio is the same up and
+down, so a fall below the last low always counts as a new low. The newest swing is still
 open: it moves if the price goes further. The wave count tries six multiples from 3 to 15, so
 it sees small and large waves.
 
@@ -27,12 +28,18 @@ The rest are ranked by how close they come to usual proportions (wave 2 near 50 
 and 4 differ, and by how much of the chart they cover. The rank is **fit, not probability**.
 No study used here shows that a better fit forecasts better.
 
-The alternative is the best remaining count that expects the opposite direction next. If none
-does, it is the best one that puts the price in another wave.
+The alternative is the best remaining count that points the other way overall. If none does, it is
+the best one that puts the price in another wave. When the two fit about equally well (within
+0.05), the page says that neither leads: a small move can then swap them.
 
 The price that proves a count wrong is the nearest price that breaks a rule or ends the
 labelled wave: the end of wave 1 while in wave 4, the end of wave 4 while in wave 5, the end of
-wave B while in wave C, and so on.
+wave B while in wave C, and so on. Some counts are also wrong on the other side: a wave A or C may
+not run past the start of the whole move, and a wave 5 may not grow so long that wave 3 ends up the
+shortest. The page shows both prices.
+
+Target zones are wave lengths measured in percent, not in money. A zone is shown only when the
+price has not reached it yet, no rule forbids it, and it lies within about 65% of the wave's end.
 
 Not counted: diagonals, truncated fifths, triangles, expanded flats and combined corrections.
 On a chart that is really one of these, both counts can be wrong at once.
@@ -46,7 +53,8 @@ On a chart that is really one of these, both counts can be wrong at once.
   and the reverse at highs.
 - **Double top or bottom**: two swings within 1.5 normal daily ranges of each other, confirmed
   by a close beyond the swing between them. **Head and shoulders** needs the line through the
-  two inner swings to break. A close beyond the pattern's extreme marks it failed.
+  two inner swings to break. A close beyond the pattern's extreme marks it failed. When it was
+  confirmed and the price has since closed back across the line, the page says so.
 - **MACD cross** counts as a reversal sign only from below zero going up, or above zero going
   down. **SMA cross** is the 50 against the 200.
 

@@ -32,8 +32,8 @@ a milestone.
 | clinical-minimal      | 0.1.0   |
 | bullet-reconstruct    | 0.1.0   |
 | vi-stock-screen-research | 0.1.0 |
-| vi-stock-trends       | 0.1.0   |
-| stock-reversal-chart  | 0.1.0   |
+| vi-stock-trends       | 0.1.1   |
+| stock-reversal-chart  | 0.1.1   |
 | tutor                 | 0.3.0   |
 | design-md-generator   | 0.2.0   |
 | idea-to-3d            | 2.1.0   |
@@ -219,6 +219,9 @@ The version lives in `plugins/<name>/.claude-plugin/plugin.json` only; the
 
 ## Recent milestones
 
+- **2026-12-31** — **vi-stock-trends 0.1.1** and **stock-reversal-chart 0.1.1**: fixes from a dry run
+  by a fresh session on HCA. Wrong before: past P/E used another lag than today's, the direction after
+  waves 1, 3 and A, a day still trading shown as a close, and FMP debt that counted leases twice.
 - **2026-12-31** — Added **vi-stock-trends 0.1.0** and **stock-reversal-chart 0.1.0** (category
   `finance`). Data routes checked that day: the terms of Jitta and StockAnalysis bar automated
   reading, so both are links only; the FMP free plan gives US statements (5 years) and daily prices

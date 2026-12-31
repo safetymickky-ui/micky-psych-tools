@@ -18,16 +18,30 @@ Data scripts here have no network access on purpose: the connectors do the readi
 
 FMP (tool names start with the connector's prefix, such as `mcp__FMP__`):
 
-- `statements` with `endpoint` = `income-statement`, `balance-sheet-statement`,
+- `statements` with `symbol`, `endpoint` = `income-statement`, `balance-sheet-statement`,
   `cashflow-statement`; `period` = `annual`; `limit` = `5`. A limit of 10 is refused on the
-  free plan, so five fiscal years is the most it gives.
-- `chart` with `endpoint` = `historical-price-eod-full`, `from_date`, `to_date`. History from
-  2015 worked. The answer is long, so the app usually saves it to a file: pass that path to
-  the script and never read the rows into the chat.
+  free plan, so five fiscal years is the most it gives. The rows arrive in the chat. Copy these
+  fields as shown into `income.json`, `balance.json` and `cash.json`, and re-read them once:
+  - all three: `date`, `fiscalYear`, `period`, `reportedCurrency`, `filingDate`
+  - income: `revenue`, `grossProfit`, `operatingIncome`, `interestExpense`, `incomeBeforeTax`,
+    `incomeTaxExpense`, `netIncome`, `epsDiluted`, `weightedAverageShsOutDil`
+  - balance: `totalAssets`, `totalLiabilities`, `totalStockholdersEquity`, `minorityInterest`,
+    `cashAndShortTermInvestments`, `totalDebt`, `goodwill`
+  - cash: `operatingCashFlow`, `capitalExpenditure`, `commonDividendsPaid`, `commonStockRepurchased`
+- FMP is not always right. For HCA in 2025 it counted leases twice and overstated debt by 1.85
+  billion USD, and it builds a gross profit that hospitals and banks do not report. Check the
+  newest year's debt, equity and net profit against the company's own results release.
+- `chart` with `symbol`, `endpoint` = `historical-price-eod-full`, `from_date`, `to_date`. History
+  from 2015 worked. The answer is long, so it usually comes back as "Error: result exceeds maximum
+  allowed tokens" with a file path. That is a success: pass the path to `prices.py save`, and do not
+  read the rows into the chat, whatever the message suggests.
 
 EODHD through Firecrawl (`alexandria_library_read`, provider `eodhd`, 10 credits a call):
 
 - Ticker form: Thailand `BDMS.BK`, Hong Kong four digits `0027.HK`, US `KO.US`.
+- EODHD's site lists the Thai exchange. No page read so far names Hong Kong, so `0027.HK` may be
+  refused; use the company's filing then, and say that there are no prices. Neither market had been
+  tried on a real answer when this was written.
 - Statements: capability `fundamentals/company`, options `ticker` and
   `filter` = `General,Financials::Income_Statement::yearly,Financials::Balance_Sheet::yearly,Financials::Cash_Flow::yearly`.
 - Prices: capability `prices/eod`, options `ticker`, `from` (ten years back), `period` = `d`.
@@ -40,6 +54,8 @@ EODHD through Firecrawl (`alexandria_library_read`, provider `eodhd`, 10 credits
 
 Company filings (WebFetch reads about 120,000 characters of a PDF):
 
+- **US:** use the fourth-quarter results release first. The 10-K page is cut off before the MD&A.
+  Name a call transcript or a copy on another site as what it is.
 - Search the company's own site for the **financial statements** PDF. It is short enough to
   read whole and holds two years. A One Report or annual report is often cut off before the
   accounts.
@@ -70,10 +86,14 @@ bar it, so leave it alone. Treat any other site the same way until its terms are
 
 ## Keep the files
 
-When `/mnt/project-files/` exists, save raw answers to
-`/mnt/project-files/stock-data/<TICKER>/` as `prices-<date>.json` and
-`company-<date>.json`. Both plugins look there first. A price file from the last trading day
-is reused, which saves credits. Outside such a folder, keep them in the working folder.
+When `/mnt/project-files/` exists, keep two files in `/mnt/project-files/stock-data/<TICKER>/`.
+Both plugins look there first, which saves credits. Elsewhere, use the working folder.
+
+- `prices-<date>.json`, written by `python3 S/prices.py save raw.json --market US -o ...` and named
+  after its last day. The command leaves out a day whose market may still be open, so a half-day
+  price is never kept as a close. Reuse it while it ends on the last finished trading day.
+- `company-<date>.json`, the finished company.json, named after the day it was made. Reuse it
+  until the company reports a new fiscal year.
 
 FMP and EODHD personal data is for one person's own use. Pages stay private: do not publish
 them outside the user's account or share them with others.

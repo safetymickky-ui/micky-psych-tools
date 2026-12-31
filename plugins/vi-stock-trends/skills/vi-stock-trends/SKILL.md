@@ -27,27 +27,33 @@ together, and what they cannot say.
 1. **Settle the stock.** Take the ticker and market from the request. Ask only when the name
    fits two listings. Do not interview the user about anything else.
 2. **Get the data** as [references/data-sources.md](references/data-sources.md) says: look for
-   saved files first, then make the calls for that market. Save each raw answer to a file.
-   When an answer arrives in the chat and not as a file, copy its rows as they are; you may
-   drop fields the script does not use, never retype or round a figure.
+   saved files first, then make the calls for that market. When an answer arrives in the chat and
+   not as a file, copy the fields listed there as shown; never retype from memory or round.
+   Pass prices through `python3 S/prices.py save raw.json --market US -o prices.json`, which leaves
+   out a day still being traded.
 3. **Make company.json** ([references/company-json.md](references/company-json.md)):
    - US: `python3 S/statements.py fmp --ticker KO --market US --name "Coca-Cola" --asof <today> income.json balance.json cash.json -o company.json`
    - TH, HK: `python3 S/statements.py eodhd --ticker BDMS --market TH --asof <today> fundamentals.json -o company.json`
-   - For TH and HK, also read the newest year in the company's own filing, write it as a small
-     company.json, and run `python3 S/statements.py merge company.json filing.json -o company.json`.
-     It lists every figure where the two differ by over 2%. Tell the user about those.
+     Add `--drop gross_profit` for a company that does not report it, such as a hospital or bank.
+   - In every market, also read the newest year's debt, equity and net profit in the company's own
+     filing or results release, write them as a small company.json, and run
+     `python3 S/statements.py merge company.json filing.json -o company.json`. The filing wins where
+     the two differ by over 2%, and each difference is listed. Tell the user about those.
    - Fix every `STOP` line at its source before going on. `MISSING` lines are normal.
 4. **Read the facts:** `python3 S/vi_page.py facts --company company.json --prices prices.json`.
    Leave out `--prices` when there is no price data; the page then says so.
 5. **Look up the one or two moves that matter most**, such as a year when cash fell far below
    profit, in the company's own report. Name the document. If nothing explains it, say that.
+   Read the newest quarterly release too, and give the year-to-date profit change in `concerns` or
+   `check_next`: the page itself stops at the last full year.
 6. **Write analysis.json** in Thai, in plain short sentences, with finance terms in English:
    - `headline`: the finding in one sentence, not the company's name alone.
    - `strengths`, `concerns`: 2 to 4 points each, every one with its figures and years.
-   - `tradeoff`: what the good part costs, with the current multiple against past year ends.
+   - `tradeoff`: what the good part costs, with P/E now against the past P/E that `facts` printed.
    - `check_next`: 2 to 4 questions these figures cannot answer, and the document that can.
    - For a bank or insurer, say that cash flow, net debt and ROIC do not describe the business,
-     and lean on ROE, P/B and dividends.
+     and lean on ROE, P/B and dividends. With negative equity, say that ROE and P/B do not exist,
+     and lean on net debt, interest cover, ROIC and buybacks.
 7. **Build:** `python3 S/vi_page.py build --company company.json --prices prices.json --price-source "FMP" --price-asof <today> --analysis analysis.json --out out`.
    It writes `out/index.html` and one editable SVG per chart.
 8. **Deliver.** Publish `out/index.html` as a private artifact titled `งบและราคาหุ้น <TICKER>`.

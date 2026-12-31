@@ -51,6 +51,11 @@ class Indicators(unittest.TestCase):
         self.assertIsNone(s[-1]["seen"])
         self.assertTrue(all(q["seen"] > q["i"] for q in s[1:-1]))
 
+    def test_a_lower_low_is_never_skipped(self):
+        # up 15.5% from 100, then down to 99: 14.3% below the high, yet a new low
+        s = ind.swings(path([(0, 130), (30, 100), (60, 115.5), (90, 99), (130, 140)], 0), 0.15)
+        self.assertEqual(min(q["p"] for q in s if q["k"] == "L"), min(b["low"] for b in path([(0, 130), (30, 100), (60, 115.5), (90, 99), (130, 140)], 0)))
+
 
 class Elliott(unittest.TestCase):
     def test_hard_rules(self):
@@ -81,6 +86,21 @@ class Elliott(unittest.TestCase):
                 if w:
                     self.assertIsNone(elliott.rules_broken([q["p"] for q in w["points"]], w["up"], w["kind"]))
                     self.assertTrue(p >= w["stop"] if w["wrong_below"] else p <= w["stop"], (seed, w["now"]))
+                    if w["limit"]:
+                        self.assertTrue(p <= w["limit"][0] if w["wrong_below"] else p >= w["limit"][0], (seed, w["now"]))
+                    pts = [q["p"] for q in w["points"]]
+                    for _, z in w["zones"]:
+                        self.assertIsNone(elliott.rules_broken(pts[:-1] + [z], w["up"], w["kind"]))
+                        self.assertTrue(z > pts[-1] if w["last_up"] else z < pts[-1])
+
+    def test_what_comes_next_runs_against_the_open_wave(self):
+        for kind, names in (("impulse", "12345ABC"), ("abc", "ABC")):
+            for k, now in enumerate(names):
+                for up in (True, False):
+                    text = cp.what_next({"kind": kind, "up": up, "now": now})
+                    leg_up = (k % 2 == 0) == up
+                    first = min((text.find(w), w) for w in ("ขึ้น", "ลง") if w in text)[1]
+                    self.assertEqual(first, "ลง" if leg_up else "ขึ้น", (kind, now, up, text))
 
 
 class Signals(unittest.TestCase):
@@ -91,6 +111,13 @@ class Signals(unittest.TestCase):
             x = cp.analyse(bars, 3, {"sma": [5, 10, 20], "macd": [12, 26, 9], "rsi": 14})
             got = [s for b, s, t in cp.evidence(bars, x) if "Double bottom" in t]
             self.assertEqual(got, [state])
+
+    def test_a_confirmed_pattern_says_when_price_crossed_back(self):
+        bars = path([(0, 150), (60, 100), (90, 118), (120, 100.5), (150, 128), (170, 110)], 0.002)
+        x = cp.analyse(bars, 3, {"sma": [5, 10, 20], "macd": [12, 26, 9], "rsi": 14})
+        got = [(s, t) for b, s, t in cp.evidence(bars, x) if "Double bottom" in t]
+        self.assertEqual([s for s, _ in got], ["back"])
+        self.assertIn("กลับมาอยู่ใต้เส้นนี้แล้ว", got[0][1])
 
     def test_no_signal_is_dated_before_it_could_be_known(self):
         bars = path(UP + [(330, 165), (355, 178), (400, 150)], 0.01)

@@ -6,16 +6,21 @@ Accepted files:
   - EODHD answer (prices/eod), on its own or inside a Firecrawl Alexandria answer
   - a CSV the user downloaded by hand (English or Thai headers, Buddhist years are fine)
 
+  prices.py save raw.json --market US -o prices.json   (keeps finished trading days only)
+
 Nothing is filled in: a day the source lacks stays absent, and a bar without
 open/high/low keeps them empty. This file is the same in vi-stock-trends and
 stock-reversal-chart; change both together (a test compares them).
 Standard library only, no network.
 """
+import argparse
 import csv
 import datetime as dt
 import io
 import json
 import re
+import statistics
+import sys
 
 HEADERS = {
     "date": ["date", "time", "วันที่", "วัน/เดือน/ปี"],
@@ -50,6 +55,17 @@ def number(x):
         return float(s) * mult
     except ValueError:
         return None
+
+
+# Hour in UTC by which that day's trading is surely over (New York in winter, Bangkok, Hong Kong).
+DONE_BY = {"US": 21.25, "TH": 10.0, "HK": 8.5}
+
+
+def finished(day, market=None, now=None):
+    """False while that day's market may still be open, so its last price is not a close."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    start = dt.datetime(day.year, day.month, day.day, tzinfo=dt.timezone.utc)
+    return now >= start + dt.timedelta(hours=DONE_BY.get(market, 22.0))
 
 
 def parse_date(s, dayfirst=True):
@@ -146,13 +162,16 @@ def _from_csv(text):
     return out
 
 
-def load(path):
-    """Return {"bars": [...], "notes": [...], "ohlc": bool}. Bars run oldest first."""
+def load(path, market=None, now=None):
+    """Return {"bars", "notes", "moves", "ohlc"}. Bars run oldest first and end on a finished day."""
     with open(path, encoding="utf-8-sig") as f:
         text = f.read()
     notes = []
     if text.lstrip()[:1] in "[{" or '"date"' in text[:4000]:
-        rows = _rows_in(read_json_loose(text))
+        whole = read_json_loose(text)
+        if isinstance(whole, dict) and whole.get("saved_by") == "prices.py":
+            notes += whole["notes"]  # what was done to the raw answer, which the rows no longer show
+        rows = _rows_in(whole)
         if not rows:
             raise PriceError("no price rows in the JSON")
         bars = []
@@ -175,12 +194,16 @@ def load(path):
     if len(seen) < len(bars):
         notes.append(f"มีวันซ้ำ {len(bars) - len(seen)} แถว ใช้แถวเดียวต่อวัน")
     bars = [seen[d] for d in sorted(seen)]
+    while bars and not finished(bars[-1]["date"], market, now):
+        notes.append(f"ตัดวันที่ {bars[-1]['date']} ออก เพราะตลาดอาจยังไม่ปิด ราคาล่าสุดจึงเป็นของวันทำการก่อนหน้า")
+        bars.pop()
     if len(bars) < 2:
         raise PriceError("fewer than two days with a price")
     if any(b.get("adj") for b in bars):
         notes += _split_adjust(bars)
     for b in bars:
         b.pop("adj", None)
+    done = [n for n in notes if not n.startswith("ตัดวันที่")]
     bad = [b for b in bars if None not in (b["open"], b["high"], b["low"])
            and not (b["low"] * 0.999 <= min(b["open"], b["close"]) and max(b["open"], b["close"]) <= b["high"] * 1.001)]
     if bad:
@@ -196,8 +219,12 @@ def load(path):
              and 0.55 < b["close"] / a["close"] < 1.8 and abs(b["close"] / a["close"] - 1) > 0.25]
     for a, b in moves[-2:]:
         notes.append(f"ราคาปิดเปลี่ยน {b['close'] / a['close'] - 1:+.0%} ในวันเดียว ({b['date']}) ให้เทียบกับข่าววันนั้นก่อนเชื่อสัญญาณช่วงนี้")
+    step = [abs(b["close"] / a["close"] - 1) for a, b in zip(bars, bars[1:])][-750:]
+    big = max(0.07, 8 * statistics.median(step))
+    moves = [f"ราคาปิดเปลี่ยน {b['close'] / a['close'] - 1:+.1%} ในวันเดียว ({b['date']}) มากกว่าปกติของหุ้นตัวนี้"
+             for a, b in list(zip(bars, bars[1:]))[-250:] if big < abs(b["close"] / a["close"] - 1) <= 0.25]
     ohlc = sum(1 for b in bars if None not in (b["open"], b["high"], b["low"])) >= 0.95 * len(bars)
-    return {"bars": bars, "notes": notes, "ohlc": ohlc}
+    return {"bars": bars, "notes": notes, "moves": moves[-3:], "ohlc": ohlc, "done": done}
 
 
 def _split_adjust(bars):
@@ -252,3 +279,24 @@ def close_on(bars, day, tolerance=10):
         else:
             break
     return best if best and (day - best["date"]).days <= tolerance else None
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("mode", choices=["save"])
+    p.add_argument("raw"), p.add_argument("--market", choices=sorted(DONE_BY), required=True), p.add_argument("-o", "--out", required=True)
+    a = p.parse_args(argv)
+    try:
+        d = load(a.raw, a.market)
+    except (ValueError, OSError, KeyError) as e:
+        print(f"STOP {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+    rows = [dict(b, date=b["date"].isoformat()) for b in d["bars"]]
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump({"saved_by": "prices.py", "notes": d["done"], "prices": rows}, f, ensure_ascii=False)
+    print("\n".join(["NOTE " + n for n in d["notes"]] + [f"{len(rows)} วัน {rows[0]['date']} ถึง {rows[-1]['date']}"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

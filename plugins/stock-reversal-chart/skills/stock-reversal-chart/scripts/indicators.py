@@ -84,7 +84,8 @@ def swings(bars, turn):
     """Highs and lows that were followed by a move of at least `turn` (0.05 = 5%).
 
     Each swing carries `seen`: the bar on which the turn was large enough to know it.
-    The last one is still open (`seen` is None): a further move would shift it.
+    The last one is still open (`seen` is None): a further move would shift it. Up and down
+    use the same ratio, so a fall below the last low always counts as a new low.
     """
     hi = lo = 0
     out, direction = [], 0
@@ -93,7 +94,7 @@ def swings(bars, turn):
             hi = i
         if direction <= 0 and b["low"] < bars[lo]["low"]:
             lo = i
-        if direction >= 0 and b["low"] <= bars[hi]["high"] * (1 - turn) and hi < i:
+        if direction >= 0 and b["low"] * (1 + turn) <= bars[hi]["high"] and hi < i:
             if direction == 0 and lo < hi:
                 out.append({"i": lo, "p": bars[lo]["low"], "k": "L", "seen": hi})
             out.append({"i": hi, "p": bars[hi]["high"], "k": "H", "seen": i})

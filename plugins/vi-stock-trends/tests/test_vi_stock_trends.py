@@ -53,6 +53,21 @@ class Prices(Base):
         with self.assertRaises(px.PriceError):
             px.load(self.file("b.csv", "Date,Close\n03/04/2026,10\n04/04/2026,11\n"))
 
+    def test_a_day_still_trading_is_not_a_close(self):
+        p = self.file("a.csv", "Date,Close\n12/29/2026,10\n12/30/2026,11\n12/31/2026,99\n")
+        at = lambda h: dt.datetime(2026, 12, 31, h, tzinfo=dt.timezone.utc)
+        for market, open_at, shut_at in (("US", 16, 22), ("TH", 9, 11), ("HK", 7, 9)):
+            d = px.load(p, market, at(open_at))
+            self.assertEqual(d["bars"][-1]["close"], 11.0)
+            self.assertEqual(len(d["notes"]), 1)
+            self.assertEqual(px.load(p, market, at(shut_at))["bars"][-1]["close"], 99.0)
+
+    def test_saved_file_reads_back_the_same(self):
+        p = self.file("a.csv", "Date,Open,High,Low,Close,Volume\n12/29/2025,9,11,8,10,5\n12/30/2025,10,12,9,11,6\n")
+        out = os.path.join(self.dir.name, "s.json")
+        self.assertEqual(px.main(["save", p, "--market", "US", "-o", out]), 0)
+        self.assertEqual(px.load(out, "US")["bars"], px.load(p, "US")["bars"])
+
     def test_eodhd_inside_a_firecrawl_answer_with_split_and_dividend(self):
         rows = []
         for i, d in enumerate(days(10)):
@@ -62,6 +77,9 @@ class Prices(Base):
         d = px.load(self.file("a.json", {"success": True, "data": {"alexandria": [{"provider": "eodhd", "data": rows}]}}))
         self.assertEqual({round(b["close"], 6) for b in d["bars"]}, {50.0})  # split removed, dividend kept
         self.assertTrue(any("แตกหรือรวมหุ้น" in n for n in d["notes"]))
+        out = os.path.join(self.dir.name, "s.json")
+        self.assertEqual(px.main(["save", os.path.join(self.dir.name, "a.json"), "--market", "TH", "-o", out]), 0)
+        self.assertEqual(px.load(out, "TH")["notes"], d["notes"])  # the split is still told after saving
 
     def test_gaps_and_jumps_are_reported_not_filled(self):
         rows = [{"date": "2026-01-05", "close": 10}, {"date": "2026-01-06", "close": None}, {"date": "2026-02-20", "close": 30}]
@@ -119,14 +137,21 @@ class Statements(Base):
             with self.assertRaises(st.StatementError):
                 st.load(self.file("a.json", company(**{"2025": bad})))
 
-    def test_merge_keeps_main_and_lists_differences(self):
+    def test_merge_uses_the_filing_and_lists_differences(self):
         a = st.load(self.file("a.json", company(**{"2025": {k: v for k, v in GOOD.items() if k != "ocf"}})))
         b = st.load(self.file("b.json", company(**{"2025": {**GOOD, "revenue": 1100}, "2024": GOOD})))
         c, diffs = st.merge(a, b)
-        self.assertEqual(st.val(c, 2025, "revenue"), 1000e6)
+        self.assertEqual(st.val(c, 2025, "revenue"), 1100e6)
         self.assertEqual(st.val(c, 2025, "ocf"), 150e6)
         self.assertEqual(sorted(c["years"]), ["2024", "2025"])
         self.assertEqual(len(diffs), 1)
+
+
+    def test_dropped_line_is_not_shown(self):
+        row = {"date": "2025-12-31", "fiscalYear": "2025", "period": "FY", "reportedCurrency": "USD", "revenue": 10, "grossProfit": 4}
+        c = st.from_fmp([self.file("i.json", [row])], "T", "US", "T", "2026-12-31", ["gross_profit"])
+        self.assertIsNone(st.val(c, 2025, "gross_profit"))
+        self.assertEqual(st.val(c, 2025, "revenue"), 10)
 
 
 class Page(Base):
@@ -144,7 +169,31 @@ class Page(Base):
     def test_pe_drops_years_before_a_split(self):
         c = st.load(self.file("a.json", company(**{"2023": {**GOOD, "shares": 50, "eps": 2.0}, "2024": GOOD, "2025": GOOD})))
         bars = [{"date": dt.date(y, 12, 31), "close": 20.0} for y in (2023, 2024, 2025)]
-        self.assertEqual(vp.year_end_pe(c, bars), {"2023": None, "2024": 20.0, "2025": 20.0})
+        self.assertEqual(vp.pe_history(c, bars), ([("2023", None), ("2024", 20.0), ("ตอนนี้", 20.0)], 0))
+
+    def test_past_pe_uses_the_same_lag_as_today(self):
+        c = st.load(self.file("a.json", company(**{"2023": GOOD, "2024": GOOD, "2025": GOOD})))
+        # the price doubles every year; one year after each fiscal year end it is 20, 40, 80
+        bars = [{"date": dt.date(y, 12, 30), "close": v} for y, v in ((2023, 10.0), (2024, 20.0), (2025, 40.0), (2026, 80.0))]
+        hist, lag = vp.pe_history(c, bars)
+        self.assertEqual(hist, [("2024", 20.0), ("2025", 40.0), ("ตอนนี้", 80.0)])
+        self.assertEqual(lag, 364)
+
+    def test_negative_equity_is_named_and_not_called_missing(self):
+        low = {**GOOD, "equity": -200, "total_liabilities": 2200}
+        c = st.load(self.file("a.json", company(**{"2024": low, "2025": low})))
+        bars = [{"date": dt.date(2025, 12, 30), "close": 20.0}, {"date": dt.date(2025, 12, 31), "close": 20.0}]
+        m = vp.metrics(c)
+        text = "\n".join(vp.facts(c, m, vp.valuation(c, m, bars)))
+        self.assertEqual(text.count("เพราะส่วนของผู้ถือหุ้นติดลบ"), 2)  # ROE and P/B
+
+    def test_newest_share_count_sets_the_market_value(self):
+        raw = company(**{"2024": GOOD, "2025": GOOD})
+        raw["shares_now"] = {"v": 80, "src": "a"}
+        c = st.load(self.file("a.json", raw))
+        c = st.load(self.file("b.json", c))  # a saved file is not scaled twice
+        v = vp.valuation(c, vp.metrics(c), [{"date": dt.date(2025, 12, 31), "close": 20.0}])
+        self.assertEqual(v["mcap"], 20 * 80e6)
 
     def test_build_with_and_without_prices(self):
         years = {str(y): {**GOOD, "revenue": 1000 + 90 * i, "net_income": 100 + 10 * i, "eps": 1 + .1 * i} for i, y in enumerate(range(2021, 2026))}
