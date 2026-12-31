@@ -231,7 +231,7 @@ description changes (`/new-plugin` and `/refine-plugin` do this automatically).
   report contract under its `skills/vi-stock-screen-research/references/`.
 - **vi-stock-trends** — one stock's statements, price history and value reading on one Thai phone
   page (category `finance`): trends in revenue, profit, margins, cash against profit, ROE/ROIC, net
-  debt, dividends and share count; the price against past year-end P/E; strengths, concerns and what
+  debt, dividends and share count; P/E now against P/E at the same time of past years; strengths, concerns and what
   the figures cannot answer. US from the FMP connector; Thailand and Hong Kong from EODHD through
   Firecrawl or the company's own filing; any market from a CSV. Jitta and StockAnalysis bar automated
   reading, so the page links to them and the plugin never opens them. Every figure carries its source

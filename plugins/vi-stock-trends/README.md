@@ -5,7 +5,7 @@ Name one stock and get one phone page in Thai, built for a value investor:
 - **Price history** with 1, 3, 5 and 10 year buttons. Touch the chart to read a day.
 - **Statement trends**: revenue, net profit, margins, cash after capex against profit, ROE and
   ROIC, net debt, dividends per share, share count.
-- **Price against the accounts**: P/E now beside P/E at each past year end, P/B, cash yield and
+- **Price against the accounts**: P/E now beside P/E at the same time of each past year, P/B, cash yield and
   dividend yield. No forecast and no fair value.
 - **Analysis**: strengths, concerns, the trade-off, and what these figures cannot answer.
 - **Sources** with dates, every figure in a table, and links to Jitta and StockAnalysis to open
@@ -24,7 +24,7 @@ Use it by asking ("ดูงบย้อนหลัง BDMS", "วิเคร�
 StockAnalysis and Jitta bar automated reading in their terms, so the plugin links to them and
 never opens them.
 
-**Tried on 31 Dec 2026:** KO in full. BDMS and Galaxy Entertainment (0027) from their own
+**Tried on 31 Dec 2026:** KO and HCA in full. BDMS and Galaxy Entertainment (0027) from their own
 filings, without prices. The EODHD route is built from its documentation and tested on made-up
 answers in the same shape; it had no credits left that day, so no real answer has gone through it.
 

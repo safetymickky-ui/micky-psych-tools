@@ -23,7 +23,7 @@ Daily open, high, low, close and volume:
 - **Thailand, Hong Kong**: EODHD through the Firecrawl connector, 10 credits a stock.
 - **Any market**: a CSV you downloaded.
 
-**Tried on 31 Dec 2026:** KO, NKE, BABA and NVDA with real FMP prices. SMA, RSI, MACD and ATR
+**Tried on 31 Dec 2026:** KO, HCA, NKE, BABA and NVDA with real FMP prices. SMA, RSI, MACD and ATR
 match TA-Lib to at least 12 decimals over 2,500 days of KO. The EODHD route is built from its documentation
 and tested on made-up answers in the same shape; it had no credits left that day.
 

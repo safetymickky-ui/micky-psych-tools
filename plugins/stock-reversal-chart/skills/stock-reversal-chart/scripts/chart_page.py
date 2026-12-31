@@ -23,7 +23,7 @@ from page import W, esc, fmt, iso_thai, thai_date
 SIDE = {True: "ขึ้น", False: "ลง"}
 
 
-TAG = {"ok": "ยืนยันแล้ว", "open": "ยังไม่ยืนยัน", "failed": "ล้มเหลว", "level": "ระดับราคา"}
+TAG = {"ok": "ยืนยันแล้ว", "back": "ยืนยันแล้ว แต่ราคากลับข้ามเส้น", "open": "ยังไม่ยืนยัน", "failed": "ล้มเหลว", "level": "ระดับราคา"}
 
 
 def where(w):
@@ -33,6 +33,39 @@ def where(w):
     if w["now"] in "ABC":
         return f"คลื่น {w['now']} ของการปรับฐาน" + (f"หลังขา{SIDE[w['up']]}" if w["kind"] == "impulse" else f"ทาง{SIDE[w['up']]}")
     return f"คลื่น {w['now']} ของขา{SIDE[w['up']]}"
+
+
+def what_next(w):
+    """What the count says comes after the open wave, small counter-waves included."""
+    go, back = SIDE[w["up"]], SIDE[not w["up"]]
+    if w["now"] == "รอบใหม่":
+        return "ถ้านับถูก ขานี้ยังเพิ่งเริ่ม"
+    if w["kind"] == "abc":
+        return "ถ้านับถูก " + {"A": f"ต่อไปคือคลื่น B ทาง{back} แล้วคลื่น C ทาง{go}", "B": f"ต่อไปคือคลื่น C ทาง{go}",
+                              "C": f"หลังจบคลื่นนี้ ขา{back}เดิมจะไปต่อ"}[w["now"]]
+    return "ถ้านับถูก " + {"1": f"ต่อไปคือคลื่น 2 ที่สวนทาง{back} แล้วคลื่น 3 ทาง{go}", "2": f"ต่อไปคือคลื่น 3 ทาง{go}",
+                          "3": f"ต่อไปคือคลื่น 4 ที่สวนทาง{back} แล้วคลื่น 5 ทาง{go}", "4": f"ต่อไปคือคลื่น 5 ทาง{go} ซึ่งเป็นคลื่นสุดท้ายของขานี้",
+                          "5": f"หลังจบคลื่นนี้คือการปรับฐาน A-B-C ทาง{back}", "A": f"ต่อไปคือคลื่น B ทาง{go} แล้วคลื่น C ทาง{back}",
+                          "B": f"ต่อไปคือคลื่น C ทาง{back}", "C": f"หลังจบคลื่นนี้คือขา{go}รอบใหม่"}[w["now"]]
+
+
+def deciding(x):
+    """Every price that proves one of the counts wrong: [(below?, price, which count)]."""
+    out = []
+    for name, w in (("แบบหลัก", x["main"]), ("แบบสำรอง", x["alt"])):
+        if w:
+            out.append((w["wrong_below"], w["stop"], name))
+            if w["limit"]:
+                out.append((not w["wrong_below"], w["limit"][0], name))
+    now = x["close"][-1]
+    return sorted(out, key=lambda q: abs(q[1] / now - 1))
+
+
+def tie(x):
+    """Said when the two counts fit about equally well, so neither leads."""
+    if x["main"] and x["alt"] and x["main"]["score"] - x["alt"]["score"] < 0.05:
+        return "แบบหลักกับแบบสำรองเข้ารูปพอกัน จึงยังบอกไม่ได้ว่าแบบไหนนำ"
+    return ""
 
 
 def analyse(bars, years, lens):
@@ -78,9 +111,12 @@ def evidence(bars, x):
             text = f"{s['name']} ล้มเหลววันที่ {day(s['failed'])}"
         elif s["done"] is not None:
             text = f"{s['name']} ยืนยันวันที่ {day(s['done'])} เส้นยืนยันตอนนี้อยู่ที่ {fmt(line)}"
+            crossed_back = close < line if s["bull"] else close > line
+            if crossed_back:
+                text += f" แต่ราคาปิดล่าสุดกลับมาอยู่{'ใต้' if s['bull'] else 'เหนือ'}เส้นนี้แล้ว"
         else:
             text = f"{s['name']} กำลังก่อตัว ต้องปิด{side} {fmt(line)} จึงยืนยัน"
-        out.append((s["bull"], "failed" if s["failed"] is not None else "ok" if s["done"] is not None else "open", text))
+        out.append((s["bull"], "failed" if s["failed"] is not None else ("back" if crossed_back else "ok") if s["done"] is not None else "open", text))
     f = x["fib"]
     if f:
         r, lv = min(f["levels"], key=lambda q: abs(q[1] - close))
@@ -109,16 +145,21 @@ def facts(bars, x, cur):
             continue
         out.append(f"{name}: {where(w)} คะแนนเข้ารูป {w['score']:.2f}; "
                    + " ".join(f"{lab}={fmt(q['p'])}@{bars[q['i']]['date']}" for lab, q in zip(["เริ่ม"] + w["names"], w["points"]))
-                   + f"; ผิดเมื่อราคา{'ต่ำกว่า' if w['wrong_below'] else 'สูงกว่า'} {fmt(w['stop'])}; หลังจบคลื่นนี้คาดว่าจะไป{SIDE[w['after_up']]}"
+                   + f"; ผิดเมื่อราคา{'ต่ำกว่า' if w['wrong_below'] else 'สูงกว่า'} {fmt(w['stop'])}"
                    + ("; บริเวณที่สัดส่วนชี้ " + ", ".join(f"{a} = {fmt(v)}" for a, v in w["zones"]) if w["zones"] else "")
-                   + (f"; คลื่น 5 ไปเกิน {fmt(w['limit'])} ไม่ได้ เพราะคลื่น 3 จะสั้นที่สุด" if w["limit"] else ""))
+                   + (f" หรือ{'สูงกว่า' if w['wrong_below'] else 'ต่ำกว่า'} {fmt(w['limit'][0])} (เพราะ{w['limit'][1]})" if w["limit"] else "") + f"; {what_next(w)}")
+    if tie(x):
+        out.append(tie(x))
+    if x["main"] and x["alt"]:
+        out.append("ราคาที่ตัดสินว่าแบบไหนผิด เรียงจากใกล้ราคาปัจจุบัน: " + ", ".join(f"{'ต่ำกว่า' if b else 'สูงกว่า'} {fmt(v)} {n}ผิด" for b, v, n in deciding(x)))
     ev = evidence(bars, x)
     for bull in (True, False):
         got = [f"{TAG[ok]}: {t}" for b, ok, t in ev if b == bull]
-        out.append(f"สัญญาณกลับตัว{SIDE[bull]} ({len(got)}): " + ("; ".join(got) or "ไม่มี"))
+        signs = sum(1 for b, ok, _ in ev if b == bull and ok != "level")
+        out.append(f"สัญญาณกลับตัว{SIDE[bull]} ({signs}): " + ("; ".join(got) or "ไม่มี"))
     for q in x["record"]:
         if q["n"]:
-            out.append(f"สถิติ {sg.LABEL[q['key']][0 if q['bull'] else 1]}: เกิด {q['n']} ครั้ง ราคาไปทางเดียวกับสัญญาณหลัง 60 วันทำการ {q['good']} ครั้ง" + (f" ({q['good'] / q['n']:.0%}, 95% CI {sg.wilson(q['good'], q['n'])[0]:.0%}-{sg.wilson(q['good'], q['n'])[1]:.0%})" if q['n'] >= 10 else "") + f"; วันทั่วไป {q['base']:.0%}")
+            out.append(f"สถิติ {sg.LABEL[q['key']][0 if q['bull'] else 1]}: เกิด {q['n']} ครั้ง ราคาไปทางเดียวกับสัญญาณหลัง 60 วันทำการ {q['good']} ครั้ง" + (f" ({q['good'] / q['n']:.0%}, 95% CI {sg.wilson(q['good'], q['n'])[0]:.0%}-{sg.wilson(q['good'], q['n'])[1]:.0%})" if q['n'] >= 10 else " น้อยเกินไปที่จะสรุป") + f"; วันทั่วไป {q['base']:.0%}")
     return out
 
 
@@ -229,10 +270,10 @@ def share(q):
 def wave_text(w, cur):
     side = "ต่ำกว่า" if w["wrong_below"] else "สูงกว่า"
     now = where(w) if w["now"] == "รอบใหม่" else "อยู่ใน" + where(w)
-    nxt = f"ถ้านับถูก หลังจบคลื่นนี้ราคาจะไปทาง{SIDE[w['after_up']]}" if w["now"] != "รอบใหม่" else "ถ้านับถูก ขานี้ยังเพิ่งเริ่ม"
-    zone = " บริเวณที่สัดส่วน Fibonacci ชี้คือ " + ", ".join(f"{fmt(v)} ({a})" for a, v in w["zones"]) if w["zones"] else ""
-    lim = f" คลื่น 5 ไปเกิน {fmt(w['limit'])} ไม่ได้ เพราะจะทำให้คลื่น 3 สั้นที่สุด" if w["limit"] else ""
-    return f"<p>{esc(now)} {esc(nxt)}</p><p><strong>การนับนี้ผิดทันทีถ้าราคา{side} {fmt(w['stop'])} {esc(cur)}</strong>{esc(zone)}{esc(lim)}</p>"
+    zone = " บริเวณที่สัดส่วน Fibonacci ชี้ (คิดเป็นเปอร์เซ็นต์) คือ " + ", ".join(f"{fmt(v)} ({a})" for a, v in w["zones"]) if w["zones"] else ""
+    lim = f" หรือ{'สูงกว่า' if w['wrong_below'] else 'ต่ำกว่า'} {fmt(w['limit'][0])} {cur}" if w["limit"] else ""
+    why = f" ที่ราคา {fmt(w['limit'][0])} {w['limit'][1]}" if w["limit"] else ""
+    return f"<p>{esc(now)} {esc(what_next(w))}</p><p><strong>การนับนี้ผิดทันทีถ้าราคา{side} {fmt(w['stop'])} {esc(cur)}{esc(lim)}</strong>{esc(why)}{esc(zone)}</p>"
 
 
 def build(bars, x, notes, a, args):
@@ -246,10 +287,12 @@ def build(bars, x, notes, a, args):
         if not w:
             continue
         s = w["points"][0]["i"]
-        p = Plot(bars, x, s - max(10, (n - s) // 14), [w["stop"]])
-        p.level(w["stop"], fmt(w["stop"]), "stop", "stoptext")
+        stops = [w["stop"]] + ([w["limit"][0]] if w["limit"] and abs(w["limit"][0] / x["close"][-1] - 1) < 0.4 else [])
+        p = Plot(bars, x, s - max(10, (n - s) // 14), stops)
+        for v in stops:
+            p.level(v, fmt(v), "stop", "stoptext")
         p.waves(w)
-        add(key, name, p, f"{'แบบหลัก' if key == 'main' else 'แบบสำรอง'}: {where(w)}", wave_text(w, cur) + "<small>เส้นแดงคือราคาที่ทำให้การนับนี้ผิด</small>")
+        add(key, name, p, f"{'แบบหลัก' if key == 'main' else 'แบบสำรอง'}: {where(w)}", wave_text(w, cur) + (f"<p>{esc(tie(x))}</p>" if tie(x) else "") + "<small>เส้นแดงคือราคาที่ทำให้การนับนี้ผิด</small>")
     f = x["fib"]
     if f:
         s = f["a"]["i"]
@@ -327,13 +370,13 @@ def main(argv=None):
     p.add_argument("mode", choices=["facts", "build"])
     p.add_argument("--prices", required=True), p.add_argument("--ticker", required=True), p.add_argument("--currency", required=True)
     p.add_argument("--name"), p.add_argument("--price-source"), p.add_argument("--price-asof"), p.add_argument("--analysis"), p.add_argument("--out")
-    p.add_argument("--years", type=int, default=3), p.add_argument("--sma", default="20,50,200"), p.add_argument("--macd", default="12,26,9"), p.add_argument("--rsi", type=int, default=14)
+    p.add_argument("--market", choices=["US", "TH", "HK"]), p.add_argument("--years", type=int, default=3), p.add_argument("--sma", default="20,50,200"), p.add_argument("--macd", default="12,26,9"), p.add_argument("--rsi", type=int, default=14)
     a = p.parse_args(argv)
     try:
         lens = {"sma": sorted(int(v) for v in a.sma.split(",")), "macd": [int(v) for v in a.macd.split(",")], "rsi": a.rsi}
         if len(lens["sma"]) != 3 or len(lens["macd"]) != 3:
             raise ValueError("--sma and --macd take three numbers each")
-        d = px.load(a.prices)
+        d = px.load(a.prices, a.market or {"USD": "US", "THB": "TH", "HKD": "HK"}.get(a.currency))
         if not d["ohlc"]:
             raise ValueError("this file has closing prices only; swing highs and lows need open, high, low and close")
         bars = [b for b in d["bars"] if None not in (b["open"], b["high"], b["low"])]
@@ -341,7 +384,7 @@ def main(argv=None):
             raise ValueError(f"only {len(bars)} days of prices; at least 120 are needed")
         x = analyse(bars, a.years, lens)
         if a.mode == "facts":
-            print("\n".join(d["notes"] + facts(bars, x, a.currency)))
+            print("\n".join(d["notes"] + d["moves"] + facts(bars, x, a.currency)))
             return 0
         if not (a.analysis and a.out and a.price_source and a.price_asof):
             p.error("build needs --analysis, --out, --price-source and --price-asof")

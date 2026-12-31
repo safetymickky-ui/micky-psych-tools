@@ -4,7 +4,7 @@
   statements.py fmp    --ticker KO --market US --name "..." --asof 2026-12-31 \\
                        income.json balance.json cash.json -o company.json
   statements.py eodhd  --ticker BDMS --market TH --asof 2026-12-31 fundamentals.json -o company.json
-  statements.py merge  main.json extra.json -o company.json   (main wins, differences are listed)
+  statements.py merge  company.json filing.json -o company.json   (the filing wins, differences are listed)
   statements.py check  company.json
 
 company.json is described in references/company-json.md. A figure the source does not
@@ -80,7 +80,7 @@ def _clean(name, v):
     return v
 
 
-def from_fmp(files, ticker, market, name, asof):
+def from_fmp(files, ticker, market, name, asof, drop=()):
     years, currency, filed = {}, None, {}
     for f in files:
         rows = read_json_loose(read(f))
@@ -102,6 +102,8 @@ def from_fmp(files, ticker, market, name, asof):
         for k in ("gross_profit", "goodwill", "interest_expense", "tax"):
             if slot.get(k, {}).get("v") == 0:
                 del slot[k]
+        for k in drop:
+            slot.pop(k, None)
     src = {"name": "Financial Modeling Prep (FMP) จากงบที่บริษัทยื่น SEC", "short": "FMP", "date": asof,
            "filed": max((d for d in filed.values() if d), default=None)}
     return _finish({"ticker": ticker, "market": market, "name": name, "currency": currency,
@@ -195,6 +197,13 @@ def load(path):
             if k in POSITIVE:
                 cell["v"] = abs(cell["v"])
             row[k] = cell
+    now = c.get("shares_now")
+    if now:  # shares outstanding on the newest filing's cover
+        if now.get("src") not in c["sources"]:
+            raise StatementError("shares_now names no source listed under sources")
+        if not now.get("full"):
+            now["v"] *= float(c.get("share_unit", 1))
+            now["full"] = True
     c.pop("share_unit", None)
     for s, info in c["sources"].items():
         if s != "calc" and not (info.get("name") and info.get("date")):
@@ -239,24 +248,33 @@ def check(c):
     return stop, note
 
 
-def merge(main, extra):
-    """Add what main lacks. Where both give a figure, keep main's and list a gap above 2%."""
-    if main["currency"] != extra["currency"]:
+def merge(main, filing):
+    """Lay the company's own document over a data service. It fills gaps, and where the two
+    differ by over 2% its figure is used and the difference is listed."""
+    if main["currency"] != filing["currency"]:
         raise StatementError("the two files use different currencies")
     diffs = []
-    for s, info in extra["sources"].items():
+    for s, info in filing["sources"].items():
         main["sources"].setdefault(s, info)
-    for y, row in extra["years"].items():
+    if filing.get("shares_now"):
+        main["shares_now"] = filing["shares_now"]
+    for y, row in filing["years"].items():
         slot = main["years"].setdefault(y, {"_end": row.get("_end", f"{y}-12-31")})
         for k, cell in row.items():
-            if k.startswith("_"):
+            if k.startswith("_") or cell["src"] == "calc":
                 continue
             have = slot.get(k)
-            if not have or (have["src"] == "calc" and cell["src"] != "calc"):
+            if not have or have["src"] == "calc" or not have["v"]:
                 slot[k] = cell
-            elif cell["src"] != "calc" and have["v"] and abs(cell["v"] / have["v"] - 1) > 0.02:
-                diffs.append(f"{y} {FIELDS[k]}: {main['sources'][have['src']]['name']} ให้ {have['v']:,.4g} "
-                             f"แต่ {main['sources'][cell['src']]['name']} ให้ {cell['v']:,.4g}")
+            elif abs(cell["v"] / have["v"] - 1) > 0.02:
+                show = (lambda q: f"{q:,.2f}") if k in PER_SHARE else (lambda q: f"{q / 1e6:,.0f} ล้าน")
+                short = lambda q: main["sources"][q["src"]].get("short") or main["sources"][q["src"]]["name"]
+                diffs.append(f"{FIELDS[k]} ปี {y}: {short(have)} ให้ {show(have['v'])} แต่ {short(cell)} ให้ {show(cell['v'])} หน้านี้ใช้ตัวหลัง")
+                slot[k] = cell
+    for row in main["years"].values():  # work the calculated figures out again from the new ones
+        for k in [k for k, cell in row.items() if isinstance(cell, dict) and cell["src"] == "calc"]:
+            del row[k]
+    _finish(main)
     main.setdefault("differences", []).extend(diffs)
     return main, diffs
 
@@ -267,12 +285,17 @@ def main(argv=None):
     p.add_argument("files", nargs="+")
     p.add_argument("--ticker"), p.add_argument("--market", choices=["TH", "HK", "US"])
     p.add_argument("--name"), p.add_argument("--asof"), p.add_argument("-o", "--out")
+    p.add_argument("--drop", default="", help="fmp: lines the company does not report, such as gross_profit")
     a = p.parse_intermixed_args(argv)
     try:
         if a.mode in ("fmp", "eodhd"):
             if not (a.ticker and a.market and a.asof and a.out):
                 p.error("--ticker, --market, --asof and -o are needed")
-            c = (from_fmp if a.mode == "fmp" else from_eodhd)(a.files, a.ticker, a.market, a.name or a.ticker, a.asof)
+            who = (a.files, a.ticker, a.market, a.name or a.ticker, a.asof)
+            drop = [k for k in a.drop.split(",") if k]
+            if set(drop) - set(FIELDS):
+                raise StatementError(f"--drop: unknown field {', '.join(sorted(set(drop) - set(FIELDS)))}")
+            c = from_fmp(*who, drop) if a.mode == "fmp" else from_eodhd(*who)
         elif a.mode == "merge":
             c, diffs = merge(load(a.files[0]), load(a.files[1]))
             for d in diffs:

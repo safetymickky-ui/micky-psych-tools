@@ -57,23 +57,29 @@ def metrics(c):
     return out
 
 
-def year_end_pe(c, bars):
-    """P/E at each fiscal year end: that day's close over that year's EPS."""
-    if not bars:
-        return {}
+def pe_history(c, bars):
+    """[(label, P/E)], every one worked out the same way, the last one being now.
+
+    The price is taken on today's calendar day one, two, three years back, and divided by the EPS
+    of the fiscal year that is as old then as the newest accounts are now. Setting today's price,
+    a year after the last accounts, beside year-end prices would compare unlike things.
+    """
     ys = sorted(c["years"])
     shares = {y: st.val(c, y, "shares") for y in ys}
-    ok_from = ys[0] if ys else None
+    ok_from = ys[0]
     for a, b in zip(ys, ys[1:]):  # after a split, older per-share figures may not match the price
         if shares[a] and shares[b] and not 0.7 < shares[b] / shares[a] < 1.4:
             ok_from = b
-    out = {}
+    end = lambda y: dt.date.fromisoformat((c["years"][y].get("_end") or f"{y}-12-31")[:10])
+    today = bars[-1]["date"]
+    lag = max((today - end(ys[-1])).days, 0)
+    out = []
     for y in ys:
-        eps = st.val(c, y, "eps")
-        end = c["years"][y].get("_end") or f"{y}-12-31"
-        b = px.close_on(bars, dt.date.fromisoformat(end[:10]))
-        out[y] = b["close"] / eps if y >= ok_from and b and eps and eps > 0 else None
-    return out
+        eps, back = st.val(c, y, "eps"), int(ys[-1]) - int(y)
+        day = today.replace(year=today.year - back, day=min(today.day, 28 if today.month == 2 else 31))
+        b = bars[-1] if y == ys[-1] else px.close_on(bars, day)
+        out.append(("ตอนนี้" if y == ys[-1] else str(day.year), b["close"] / eps if y >= ok_from and b and eps and eps > 0 else None))
+    return out, lag
 
 
 def valuation(c, m, bars):
@@ -82,12 +88,32 @@ def valuation(c, m, bars):
     last = bars[-1]
     y = max(m)
     r = m[y]
-    cap = last["close"] * r["shares"] if r["shares"] else None
-    return {"price": last["close"], "date": last["date"], "year": y, "mcap": cap,
+    now = c.get("shares_now")
+    shares = now["v"] if now else r["shares"]
+    cap = last["close"] * shares if shares else None
+    hist, lag = pe_history(c, bars)
+    return {"price": last["close"], "date": last["date"], "year": y, "mcap": cap, "shares": shares,
+            "shares_from": f"จำนวนหุ้นล่าสุดจาก {c['sources'][now['src']]['name']}" if now else f"จำนวนหุ้นถัวเฉลี่ยปี {y}",
             "pe": div(last["close"], r["eps"]) if (r["eps"] or 0) > 0 else None,
             "pb": div(cap, r["equity"]) if (r["equity"] or 0) > 0 else None,
             "fcf_yield": div(r["fcf"], cap), "div_yield": div(r["dps"], last["close"]),
-            "pe_hist": year_end_pe(c, bars)}
+            "pe_hist": hist, "lag": lag}
+
+
+def pe_note(v):
+    d = v["date"]
+    months = round(v["lag"] / 30.4)
+    return (f"ทุกแท่งคิดแบบเดียวกัน: ราคาช่วงวันที่ {d.day} {page.THAI_MONTHS[d.month - 1]} ของแต่ละปี หารกำไรต่อหุ้นของปีบัญชีล่าสุดที่จบก่อนหน้านั้น"
+            + (f"ราว {months} เดือน" if months else ""))
+
+
+def no_equity(m, cur):
+    """Why ROE and P/B cannot exist, when owners' equity is zero or negative."""
+    bad = [(y, m[y]["equity"]) for y in sorted(m) if m[y]["equity"] is not None and m[y]["equity"] <= 0]
+    if not bad:
+        return None
+    d, unit = scale_for([x for _, x in bad])
+    return f"ส่วนของผู้ถือหุ้นติดลบ (ปี {bad[-1][0]} {compact(bad[-1][1], d)} {unit}{cur})"
 
 
 def facts(c, m, v):
@@ -104,17 +130,19 @@ def facts(c, m, v):
             return
         (y0, a), (y1, b) = seq[0], seq[-1]
         d, unit = scale_for([a, b]) if money else (1, "")
+        show = compact if money else lambda q, _: f"{q:,.2f}"
         g = cagr(a, b, int(y1) - int(y0))
-        out.append(f"{label}: {compact(a, d)} -> {compact(b, d)} {unit}{cur if money else ''} ({y0}-{y1}) "
+        out.append(f"{label}: {show(a, d)} -> {show(b, d)} {unit}{cur if money else ''} ({y0}-{y1}) "
                    + (f"เฉลี่ยปีละ {pct(g)}" if g is not None else "คิดอัตราเติบโตเฉลี่ยไม่ได้เพราะมีปีติดลบ")
-                   + f" | รายปี " + ", ".join(f"{y} {compact(x, d)}" for y, x in seq))
+                   + f" | รายปี " + ", ".join(f"{y} {show(x, d)}" for y, x in seq))
 
-    span("revenue", "รายได้"), span("net_income", "กำไรสุทธิ"), span("eps", "กำไรต่อหุ้น", False)
+    span("revenue", "รายได้"), span("net_income", "กำไรสุทธิ"), span("eps", "กำไรต่อหุ้น", False), span("dps", "ปันผลต่อหุ้น", False), span("equity", "ส่วนของผู้ถือหุ้น")
     for k, label in (("gross_margin", "อัตรากำไรขั้นต้น"), ("op_margin", "อัตรากำไรดำเนินงาน"), ("net_margin", "อัตรากำไรสุทธิ"),
                      ("roe", "ROE (ส่วนผู้ถือหุ้นเฉลี่ยต้นปีปลายปี)"), ("roic", "ROIC (กำไรดำเนินงานหลังภาษี / เงินทุนสุทธิปลายปี)"),
                      ("payout", "ปันผลจ่าย / กำไร")):
         seq = [(y, m[y][k]) for y in ys if m[y][k] is not None]
-        out.append(f"{label}: " + (", ".join(f"{y} {pct(x)}" for y, x in seq) if seq else "ไม่มีข้อมูลพอคำนวณ"))
+        why = f"คิดไม่ได้ เพราะ{no_equity(m, cur)}" if k == "roe" and no_equity(m, cur) else "ไม่มีข้อมูลพอคำนวณ"
+        out.append(f"{label}: " + (", ".join(f"{y} {pct(x)}" for y, x in seq) if seq else why))
     both = [y for y in ys if m[y]["fcf"] is not None and m[y]["net_income"] is not None]
     if both:
         f, p = sum(m[y]["fcf"] for y in both), sum(m[y]["net_income"] for y in both)
@@ -126,6 +154,9 @@ def facts(c, m, v):
         if paid:
             dv, fv = sum(m[y]["dividends_paid"] for y in paid), sum(m[y]["fcf"] for y in paid)
             out.append(f"ปันผลจ่ายรวม {paid[0]}-{paid[-1]}: {compact(dv, d)} เทียบเงินสดหลัง capex {compact(fv, d)} {unit}{cur}")
+        back = [y for y in both if m[y]["buybacks"] is not None]
+        if back:
+            out.append(f"ซื้อหุ้นคืนรวม {back[0]}-{back[-1]} ({len(back)} ปี): {compact(sum(m[y]['buybacks'] for y in back), d)} {unit}{cur}")
     else:
         out.append("กระแสเงินสด: แหล่งข้อมูลไม่มีเงินสดจากดำเนินงานหรือ capex ครบ จึงคิดเงินสดหลัง capex ไม่ได้")
     seq = [(y, m[y]["net_debt"]) for y in ys if m[y]["net_debt"] is not None]
@@ -139,11 +170,14 @@ def facts(c, m, v):
     if len(seq) > 1:
         out.append(f"จำนวนหุ้นถัวเฉลี่ย: {seq[0][1] / 1e6:,.0f} -> {seq[-1][1] / 1e6:,.0f} ล้านหุ้น ({seq[-1][1] / seq[0][1] - 1:+.1%}, {seq[0][0]}-{seq[-1][0]})")
     if v:
-        out.append(f"ราคาปิด {fmt(v['price'])} {cur} วันที่ {v['date']}; เทียบงบปี {v['year']}: P/E {compact(v['pe'])}, P/B {compact(v['pb'])}, "
+        out.append(f"ราคาปิด {fmt(v['price'])} {cur} วันที่ {v['date']}; เทียบงบปี {v['year']}: P/E {compact(v['pe'])}, P/B {compact(v['pb']) if v['pb'] else 'คิดไม่ได้ เพราะ' + (no_equity(m, cur) or 'ข้อมูลไม่พอ')}, "
                    f"เงินสดหลัง capex / มูลค่าตลาด {pct(v['fcf_yield'])}, ปันผล / ราคา {pct(v['div_yield'])}")
-        h = [(y, x) for y, x in v["pe_hist"].items() if x is not None]
+        if v["mcap"]:
+            d, unit = scale_for([v["mcap"]])
+            out.append(f"มูลค่าตลาด {compact(v['mcap'], d)} {unit}{cur} คิดจาก {v['shares'] / 1e6:,.1f} ล้านหุ้น ({v['shares_from']})")
+        h = [(y, x) for y, x in v["pe_hist"] if x is not None]
         if h:
-            out.append("P/E ณ วันสิ้นปีบัญชี: " + ", ".join(f"{y} {x:.1f}" for y, x in h))
+            out.append(f"P/E ย้อนหลัง ({pe_note(v)}): " + ", ".join(f"{y} {x:.1f}" for y, x in h))
     else:
         out.append("ราคา: ไม่มีข้อมูลราคาในรอบนี้ จึงไม่มีกราฟราคาและตัวคูณมูลค่า")
     return out
@@ -219,7 +253,9 @@ def charts_html(c, m, charts):
         k = "roe" if len(seq("roe")) >= 2 else "roic"
         s = seq(k)
         head = f"{k.upper()} อยู่ระหว่าง {pct(min(x for _, x in s), 0)} ถึง {pct(max(x for _, x in s), 0)}"
-        figs.append(_figure("returns", head, page.lines(ys, ret, head, lambda q: pct(q)), f"ROE ใช้ส่วนผู้ถือหุ้นเฉลี่ยต้นปีกับปลายปี ปีแรกจึงไม่มีค่า · {_sources(c, ys, ['net_income', 'equity', 'operating_income'])}", charts))
+        figs.append(_figure("returns", head, page.lines(ys, ret, head, lambda q: pct(q)), ("ROE ใช้ส่วนผู้ถือหุ้นเฉลี่ยต้นปีกับปลายปี ปีแรกจึงไม่มีค่า · " if len(seq("roe")) >= 2 else "ROIC คือกำไรดำเนินงานหลังภาษีหารเงินทุนสุทธิปลายปี · ") + f"{_sources(c, ys, ['net_income', 'equity', 'operating_income'])}", charts))
+    if no_equity(m, cur):
+        flat.append(f"ROE กับ P/B คิดไม่ได้ เพราะ{no_equity(m, cur)}")
     s = seq("net_debt")
     if len(s) >= 2:
         d, unit = scale_for([x for _, x in s])
@@ -353,22 +389,23 @@ def build(c, bars, notes, analysis, source, asof, out):
         b.append('<ul class="facts">' + "".join(f"<li>{esc(x)}</li>" for x in flat) + "</ul>")
     if v:
         b.append(f"<h2>ราคาเทียบกับงบปี {v['year']}</h2>")
-        hist = [(y, x) for y, x in v["pe_hist"].items()][-9:]
-        if sum(x is not None for _, x in hist) >= 2 and v["pe"]:
-            seen = [x for _, x in hist if x is not None]
-            pos = "สูงกว่าทุกสิ้นปีที่มีข้อมูล" if v["pe"] > max(seen) else "ต่ำกว่าทุกสิ้นปีที่มีข้อมูล" if v["pe"] < min(seen) else f"อยู่ในช่วงเดิม {min(seen):.1f} ถึง {max(seen):.1f} เท่า"
+        hist = v["pe_hist"][-10:]
+        if sum(x is not None for _, x in hist) >= 3 and v["pe"]:
+            seen = [x for _, x in hist[:-1] if x is not None]
+            pos = "สูงกว่าช่วงเดียวกันของทุกปีที่มีข้อมูล" if v["pe"] > max(seen) else "ต่ำกว่าช่วงเดียวกันของทุกปีที่มีข้อมูล" if v["pe"] < min(seen) else f"อยู่ในช่วงเดิม {min(seen):.1f} ถึง {max(seen):.1f} เท่า"
             head = f"P/E ตอนนี้ {v['pe']:.1f} เท่า {pos}"
-            svg = page.bars([y for y, _ in hist] + ["ตอนนี้"], [("P/E", "a", [x for _, x in hist] + [v["pe"]])], head, lambda q: f"{q:.1f}", highlight=len(hist))
-            b.append('<div class="grid">' + _figure("pe", head, svg, f"ราคาวันสิ้นปีบัญชีหารกำไรต่อหุ้นของปีนั้น แท่งเหลืองใช้ราคา {thai_date(v['date'])} กับกำไรปี {v['year']} ยังไม่รวมไตรมาสหลังจากนั้น", charts) + "<div>")
+            svg = page.bars([y for y, _ in hist], [("P/E", "a", [x for _, x in hist])], head, lambda q: f"{q:.1f}", highlight=len(hist) - 1)
+            b.append('<div class="grid">' + _figure("pe", head, svg, f"{pe_note(v)} แท่งเหลืองใช้กำไรปี {v['year']} ยังไม่รวมไตรมาสหลังจากนั้น", charts) + "<div>")
         else:
             b.append("<div><div>")
-        rows = [("P/E", f"{v['pe']:.1f} เท่า" if v["pe"] else "คิดไม่ได้"), ("P/B", f"{v['pb']:.2f} เท่า" if v["pb"] else "คิดไม่ได้"),
+        rows = [("P/E", f"{v['pe']:.1f} เท่า" if v["pe"] else "คิดไม่ได้"), ("P/B", f"{v['pb']:.2f} เท่า" if v["pb"] else "คิดไม่ได้" + (f" เพราะ{no_equity(m, cur)}" if no_equity(m, cur) else "")),
                 ("เงินสดหลัง capex ต่อมูลค่าตลาด", pct(v["fcf_yield"])), ("ปันผลต่อราคา", pct(v["div_yield"]))]
-        b.append('<ul class="facts">' + "".join(f"<li>{esc(k)}: <strong>{esc(x)}</strong></li>" for k, x in rows) + "</ul><small>ทุกตัวใช้กำไรและเงินสดปีล่าสุดตามงบ ไม่มีการคาดการณ์อนาคต</small></div></div>")
+        b.append('<ul class="facts">' + "".join(f"<li>{esc(k)}: <strong>{esc(x)}</strong></li>" for k, x in rows) + "</ul><small>"
+                 + esc(f"ทุกตัวใช้กำไรและเงินสดปีล่าสุดตามงบ มูลค่าตลาดใช้{v['shares_from']} ไม่มีการคาดการณ์อนาคต") + "</small></div></div>")
     b.append("<h2>สิ่งที่ควรเช็กต่อ</h2><ul>" + "".join(f"<li>{esc(x)}</li>" for x in analysis["check_next"]) + "</ul>")
     b.append(f"<details><summary>ตัวเลขทั้งหมดในงบ</summary>{table(c, m)}</details>")
     src = "".join(f"<li>{esc(s['name'])}, {iso_thai(s['date'])}" + (f", ยื่นหรืออัปเดตล่าสุด {esc(iso_thai(s['filed']))}" if s.get("filed") else "") + (f", หน้า {esc(s['page'])}" if s.get("page") else "") + "</li>"
-                  for k, s in c["sources"].items() if k != "calc" and any(isinstance(z, dict) and z["src"] == k for r in c["years"].values() for z in r.values()))
+                  for k, s in c["sources"].items() if k != "calc" and (v and (c.get("shares_now") or {}).get("src") == k or any(isinstance(z, dict) and z["src"] == k for r in c["years"].values() for z in r.values())))
     if v:
         src += f"<li>ราคา: {esc(source)}, {iso_thai(asof)}</li>"
     diff = "".join(f"<li>แหล่งข้อมูลไม่ตรงกัน {esc(x)}</li>" for x in c.get("differences", []))
@@ -376,7 +413,7 @@ def build(c, bars, notes, analysis, source, asof, out):
              "<p class=\"soft\">หน้านี้สรุปข้อมูล ไม่ใช่คำแนะนำให้ซื้อหรือขาย</p>")
     os.makedirs(out, exist_ok=True)
     title = f"งบและราคาหุ้น {c['ticker']}"
-    search = f"Value-investing page for the stock {c['ticker']}: yearly statement trends, price history with range buttons, valuation against past year ends, and sources. In Thai, charts on white with one yellow price tag."
+    search = f"Value-investing page for the stock {c['ticker']}: yearly statement trends, price history with range buttons, valuation against its own past, and sources. In Thai, charts on white with one yellow price tag."
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page.shell(title, search, "\n".join(b)))
     for name, svg in charts:
@@ -398,7 +435,7 @@ def main(argv=None):
         if stop:
             print("\n".join("STOP " + x for x in stop), file=sys.stderr)
             return 1
-        data = px.load(a.prices) if a.prices else {"bars": [], "notes": []}
+        data = px.load(a.prices, c["market"]) if a.prices else {"bars": [], "notes": []}
         if a.mode == "facts":
             m = metrics(c)
             print("\n".join(note + data["notes"] + facts(c, m, valuation(c, m, data["bars"]))))

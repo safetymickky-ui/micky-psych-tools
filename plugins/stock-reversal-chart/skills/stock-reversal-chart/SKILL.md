@@ -29,19 +29,21 @@ confirmed, and at what price each reading is wrong.
    fits two listings.
 2. **Get daily open, high, low, close and volume** as
    [references/data-sources.md](references/data-sources.md) says: look for a saved file first,
-   then make the one call for that market, ten years back. Save the raw answer to a file.
-   Closing prices alone are not enough, and the script stops on them.
+   then make the one call for that market, ten years back. Pass the answer through
+   `python3 S/prices.py save raw.json --market US -o prices.json`, which leaves out a day still
+   being traded. Closing prices alone are not enough, and the script stops on them.
 3. **Read the facts:** `python3 S/chart_page.py facts --prices prices.json --ticker KO --currency USD`.
    Settings the user may change: `--sma 20,50,200`, `--macd 12,26,9`, `--rsi 14`, and
    `--years 3` for the stretch the wave count uses. Report a changed setting on the page.
 4. **Check any one-day jump** the script notes against the news of that day before leaning on
-   signals near it.
+   signals near it. No note means no jump out of line with this stock's normal days.
 5. **Write analysis.json** in Thai, in short plain sentences, with the usual English terms:
    - `headline`: what the chart shows now, in one sentence.
-   - `reading`: 2 or 3 paragraphs. First, how the two counts differ and the price that decides
-     between them. Next, which reversal signs are confirmed and which way they point. Last,
+   - `reading`: 2 or 3 paragraphs. First, how the two counts differ and the prices that prove one
+     of them wrong, as `facts` lists them; say so when the two fit equally well. Next, which reversal signs are confirmed and which way they point. Last,
      whether those signs did better than any day in the past record. When the interval covers
-     the any-day figure, say that the signal has not beaten chance on this stock.
+     the any-day figure, say that the signal has not beaten chance on this stock. Under 10 cases,
+     say that there are too few to tell.
 6. **Build:** `python3 S/chart_page.py build --prices prices.json --ticker KO --name "Coca-Cola" --currency USD --price-source "FMP" --price-asof "31 ธ.ค. 2026" --analysis analysis.json --out out`.
    It writes `out/index.html` and one editable SVG per chart.
 7. **Deliver.** Publish `out/index.html` as a private artifact titled `กราฟเทคนิค <TICKER>`.

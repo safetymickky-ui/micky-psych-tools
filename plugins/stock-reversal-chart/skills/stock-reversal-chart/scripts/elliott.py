@@ -111,7 +111,7 @@ def _describe(pts, chosen, kind, up, score, bars):
     # which side of the stop is wrong: the open leg may not close back through it
     last_up = (m % 2 == 1) == up
     wrong_below = p[stop_at] < p[-1] if stop_at != m else last_up
-    # what the count expects once the open leg ends
+    # the larger direction the count points to, past any small wave that comes first
     after = {"1": trend, "2": trend, "3": trend, "4": trend, "5": not trend, "A": not trend, "B": not trend,
              "C": trend, "รอบใหม่": trend}[now]
     zones = []
@@ -128,9 +128,16 @@ def _describe(pts, chosen, kind, up, score, bars):
             zones = [(f"{r:g} เท่าของคลื่น A", step(7, r * ln(5, 6), -s)) for r in (0.618, 1, 1.618)]
     elif m == 3:
         zones = [(f"{r:g} เท่าของคลื่น A", step(2, r * ln(0, 1), s)) for r in (0.618, 1, 1.618)]
+    # the furthest the open leg itself may run before a rule breaks
     limit = None
     if kind == "impulse" and m == 5 and ln(2, 3) < ln(0, 1):
-        limit = step(4, ln(2, 3), s)  # wave 3 may not end up the shortest
+        limit = (step(4, ln(2, 3), s), "คลื่น 3 จะสั้นที่สุด")
+    elif kind == "impulse" and m in (6, 8):
+        limit = (p[0], "การปรับฐานจะเลยจุดเริ่มของทั้งขา")
+    far = 1 if last_up else -1
+    zones = [(a, z) for a, z in zones if far * (z - p[-1]) > 0 and abs(math.log(z / p[-1])) < 0.5
+             and (limit is None or far * (limit[0] - z) > 0)
+             and rules_broken(p[:-1] + [z], up, kind) is None][:2]
     return {"kind": kind, "up": up, "now": now, "names": names, "score": score, "points": [dict(pts[c]) for c in chosen],
             "stop": p[stop_at], "wrong_below": wrong_below, "after_up": after, "last_up": last_up, "zones": zones, "limit": limit,
             "from": bars[idx[0]]["date"], "key": (kind, up, now)}
